@@ -52,5 +52,6 @@ demonstrated, in addition to the `no_route` cases.
 | `n2–n5` | Forces a detour across the grid (routes must avoid it, Ch4). |
 
 Rows are **unordered** — each blocks that road in both directions. The raw
-`toy_town.graphml` still contains these roads; the allocator strips them at
-travel-time time (Ch2), so "baseline" = ignore `closed_roads.csv`.
+`toy_town.graphml` still contains these roads; `run_allocation` strips them
+internally on a copy (Ch4 — or `strip_closed_roads` directly), so
+"baseline" = run with `closed_roads=[]`.

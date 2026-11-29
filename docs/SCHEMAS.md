@@ -72,21 +72,44 @@ Closed roads are **removed before** travel-time computation, per PRD §2.1.
 
 ## Output files (PRD §3)
 
+*Amended 2026-11-28 (Ch4 rulings) — the PRD lists the first two headers; the
+`data_label` column, the route files and `summary.json` are settled here.*
+
 ### `assignments.csv`
 
 `vehicle_id, pickup_id, hospital_id, passengers, capacity, est_travel_min, data_label`
 
+- `est_travel_min` = the **full trip** — vehicle start → pickup → hospital at
+  that vehicle's speed (the D2 tie-break time), 2 decimal places.
+- `data_label` = the **demand row's** label (D4, resolved 2026-11-28).
+
 ### `unserved.csv`
 
-`pickup_id, unserved_count, reason` — `reason` ∈ `no_route` | `insufficient_fleet` | `capacity_exhausted`
+`pickup_id, unserved_count, reason, data_label`
 
-### Routes
+- `reason` ∈ `no_route` | `insufficient_fleet` | `capacity_exhausted`.
+  Split rule (D9): unreachable → `no_route` (always wins); the pickup received
+  ≥1 vehicle → `capacity_exhausted`; received none → `insufficient_fleet`.
+- The 4th column extends PRD §3's 3-column list per the conventions above
+  ("present in every file"); ruled 2026-11-28.
 
-GeoJSON (or CSV with geometry column): node path + geometry per assignment.
+### Routes — emitted twice (ruling 2026-11-28): `routes.geojson` + `routes.csv`
 
-### Summary
+- **`routes.geojson`** — a `FeatureCollection`, one `LineString` Feature per
+  assignment (`Point` for the degenerate one-node trip), coordinates
+  `[lon, lat]` from the graph's `x`/`y`; properties: `vehicle_id`,
+  `pickup_id`, `hospital_id`, `distance_m`, `node_path`, `data_label`, `note`.
+- **`routes.csv`** — `vehicle_id, pickup_id, hospital_id, node_path, distance_m, geometry, data_label, note`
+  where `node_path` is space-joined node ids, `geometry` is WKT, and `note`
+  carries the mandatory wording.
+- Both formats are coordinate-identical (shortest round-trip floats).
 
-total demand, served, unserved, vehicles used.
+### `summary.json`
+
+Flat object: `total_demand`, `served`, `unserved`, `vehicles_used`,
+`vehicles_available`, `weighted_value`, `optimal`, `data_labels` (the
+distinct `data_label` values present in the run — an aggregate has no single
+label). The same dict is `run_allocation`'s `summary` return value.
 
 ## Wording rule (PRD §7)
 

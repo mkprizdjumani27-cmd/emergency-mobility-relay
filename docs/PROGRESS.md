@@ -1,13 +1,15 @@
 # Progress — Vehicle Allocation Module
 
-**Snapshot: 2026-11-28.** What the module must deliver (per the PRD), what is
+**Snapshot: 2026-11-29.** What the module must deliver (per the PRD), what is
 built and verified today, what is missing, and how much is left.
 
-**TL;DR:** Input handling, hospital selection, and the **vehicle-assignment
-optimizer** (the hardest remaining piece) are complete and tested. Route
-generation, output files, the one-call entrypoint, and the
-baseline-vs-flood report are **not started**. Roughly **half** the module is
-built.
+**TL;DR:** Every core-logic step is now built: input handling, hospital
+selection, the vehicle-assignment optimizer, and — new since yesterday —
+**route generation, the output files, and the one-call entrypoint** the app
+integrator needs. Running one call now produces `assignments.csv`,
+`unserved.csv` (with reasons), `routes.geojson` + `routes.csv`, and
+`summary.json`. What remains is the acceptance-test suite, the full real-data
+run, and the baseline-vs-flood report — roughly **two-thirds built**.
 
 ---
 
@@ -34,7 +36,7 @@ be served and why. Concretely, the module must:
 
 ---
 
-## Built and working (80 automated tests passing)
+## Built and working (129 automated tests passing)
 
 ### Input pipeline — complete
 
@@ -116,6 +118,47 @@ be served and why. Concretely, the module must:
   baseline-vs-flood differences, label propagation) and end-to-end on the
   real 18,282-node Musi-corridor graph.
 
+### Route generation — complete (core-logic step 3)
+
+- One route per assignment: the **full trip** vehicle start → pickup →
+  hospital, as a node path (the pickup joins the two legs exactly once) plus
+  geometry — one `[lon, lat]` pair per node, taken straight from the graph's
+  `x`/`y`, so the map draws exactly the nodes the path visits.
+- Distances are recomputed from the emitted path, so path, geometry and
+  distance always describe the same walk (asserted equal to the assignment's
+  two legs).
+- A built-in edge-by-edge check against `closed_roads.csv` means a route can
+  never be written over a closed road even if someone passes the wrong
+  graph — the raw-graph caller gets a precise error instead.
+- Proven on the toy (including the detour forced by the closed `n2–n5`
+  underpass) and resistant to the real OSM MultiDiGraph's parallel arcs.
+
+### Output files — complete (PRD §3)
+
+- **`assignments.csv`** — the PRD's exact seven columns; `est_travel_min`
+  reports the full trip (drive + pickup→hospital) at the vehicle's speed.
+- **`unserved.csv`** — `pickup_id, unserved_count, reason, data_label`. The
+  solver reports counts; this layer attaches the reason: `no_route`
+  (unreachable — always wins), `capacity_exhausted` (the pickup got at
+  least one vehicle), or `insufficient_fleet` (it got none).
+- **Routes twice** — `routes.geojson` (map-ready FeatureCollection) *and*
+  `routes.csv` (WKT geometry + node path), written coordinate-identically.
+- **`summary.json`** — total demand, served, unserved, vehicles used, plus
+  the weighted value, the optimality flag and the labels present.
+- `data_label` survives from every input into every row-level output;
+  every road-avoidance description says **"avoiding roads marked closed"**
+  (never "safe routes"), and files are byte-identical across reruns.
+
+### One-call entrypoint — complete
+
+- `run_allocation(scenario, config)` takes the loaded scenario (raw graph
+  included) and returns `{assignments, routes, unserved, summary}` in one
+  call — closures are stripped internally on a working copy, so the same
+  object serves both the baseline and flood runs (what the Days 9–10
+  comparison will need).
+- `write_outputs(result, out_dir)` turns that dict into the five files
+  above; computation stays pure, file IO is its own layer.
+
 ### Test and data foundation — complete
 
 - **Toy dataset:** an 11-node town with deliberately placed edge cases —
@@ -125,42 +168,32 @@ be served and why. Concretely, the module must:
   fleet). A README records which case each fixture demonstrates.
 - **Real data, pulled ahead of need:** the Musi river corridor drive graph
   (real one-ways) and 128 hospitals, pulled from OpenStreetMap.
-- **80 automated tests** covering: schema validation, label propagation,
+- **129 automated tests** covering: schema validation, label propagation,
   closed-road removal (both directions, multigraph-safe), exact travel
   distances, `no_route` marking, baseline-vs-flood difference, a cross-check
   of computed reachability against the known-good reachability file, the
-  optimizer's capacity / one-trip-per-vehicle / weighted-objective semantics,
-  and the real-graph end-to-end runs (travel and solver).
+  optimizer's capacity / one-trip-per-vehicle / weighted-objective
+  semantics, route paths + geometry + the closed-road guard, the reason
+  enum, the exact output-file headers and wording rules, and the
+  real-graph end-to-end runs (travel and solver).
 
 ---
 
 ## Not built yet
 
-- **Route generation.** The full route per assignment (vehicle start →
-  pickup → hospital) as a node path plus geometry for the map
-  (GeoJSON, or CSV with a geometry column).
-- **Output files.** `assignments.csv`
-  (`vehicle_id, pickup_id, hospital_id, passengers, capacity, est_travel_min,
-  data_label`), `unserved.csv`
-  (`pickup_id, unserved_count, reason` with the three allowed reasons — the
-  solver reports per-pickup unserved *counts*, the reason enum is this
-  layer's job), and the summary (total demand, served, unserved, vehicles used).
-- **One-call entrypoint.** `run_allocation(graph, pickups, vehicles,
-  hospitals, config)` exists with the agreed signature but still raises
-  `NotImplementedError` — the app integrator cannot call it yet. Its
-  wiring of the travel + solver layers lands with this chunk's outputs.
 - **Acceptance test suite** — every PRD §4 criterion as an explicit test.
-  Every criterion now has *some* layer enforcing it: capacity, insufficient
-  fleet, capacity edge cases, `no_route`, and the weighted objective at the
-  solver layer; no-closed-road on computed paths at the travel layer; label
-  propagation into results; baseline vs flood differ. What's left is
-  pinning them as their own criterion tests and checking the criteria
-  against the emitted output *files* — blocked on the outputs above.
-- **Full real-data run.** The travel and solver stages run on the real
-  graph, but a complete scenario run needs the real pickup/demand/vehicle
-  files (see "Waiting on others").
-- **Baseline-vs-flood comparison and report numbers** — same inputs with
-  and without closures, the diff, and the report statistics. Scheduled last.
+  Every criterion now has *some* layer enforcing it — including against the
+  emitted output files, which this chunk unblocked (capacity, insufficient
+  fleet, capacity edge cases, `no_route`, the weighted objective, no closed
+  road in any route path, label propagation into both CSVs, baseline vs
+  flood differ). What's left is pinning them as dedicated per-criterion
+  tests in one place (Chunk 5).
+- **Full real-data run.** The travel, solver and route/output stages run on
+  the toy; a complete scenario run on the real graph needs the real
+  pickup/demand/vehicle files (see "Waiting on others").
+- **Baseline-vs-flood comparison and report numbers** — the entrypoint now
+  supports both modes from one raw scenario; the diff and report statistics
+  are scheduled last (Days 9–10).
 
 ---
 
@@ -172,22 +205,23 @@ be served and why. Concretely, the module must:
 | Flood / baseline scenario graph handling | **Done** |
 | Travel time + best-hospital selection | **Done** |
 | Vehicle assignment optimizer | **Done** (was the largest and hardest piece) |
-| Route generation + map geometry | **Not started** — now the largest remaining piece |
-| Output files (assignments / unserved / summary) | **Not started** |
-| One-call entrypoint for the app | Signature reserved; body **not started** |
-| Acceptance tests (PRD §4) | Every criterion covered at some layer; dedicated per-criterion + output-file tests **blocked on outputs** |
+| Route generation + map geometry | **Done** |
+| Output files (assignments / unserved / routes / summary) | **Done** |
+| One-call entrypoint for the app | **Done** — `run_allocation(scenario, config)` + `write_outputs` |
+| Acceptance tests (PRD §4) | Every criterion covered at some layer (incl. output files); dedicated per-criterion tests remain — **Chunk 5** |
 | Full real-data run | Travel + solver stages proven; full run waiting on teammate files |
-| Baseline-vs-flood report numbers | **Not started** (scheduled last) |
+| Baseline-vs-flood report numbers | **Not started** (scheduled last; entrypoint already supports both modes) |
 
-**Estimate:** by feature area, inputs, scenario handling, travel time, and
-the optimizer are complete, and outputs are 0% — about **half of the
-module built**. The remaining half is route/output plumbing, the integration
-call, and the acceptance tests that go with them.
+**Estimate:** by feature area, everything that produces numbers — inputs,
+scenario handling, travel, optimization, routes, outputs and the entrypoint —
+is complete. What remains is verification and reporting: the acceptance
+suite, the real-data run, and the comparison/report. Roughly **two-thirds of
+the module built.**
 
 In PRD-schedule terms: the spec, contracts, and toy-data phase (days 1–4) is
-finished, and two of the four core-logic steps (travel + assignment) are
-done. What remains is the rest of days 5–10 — routes and outputs, the
-integration call, the acceptance suite, and the comparison/report.
+finished, and all four core-logic steps (travel, assignment, routes,
+reporting) are done. What remains is days 8–10 — the acceptance suite, the
+integration run, and the baseline-vs-flood comparison.
 
 ---
 
@@ -209,10 +243,10 @@ integration call, the acceptance suite, and the comparison/report.
 | D1 | One trip per vehicle, or multiple? | One trip (single-leg, no hubs) |
 | D2 | Does the drive from a vehicle's start to its pickup count? | Time tie-break only |
 | D3 | Hospital capacity? | Not modeled — stated as a limitation in the report |
-| D4 | Which input's `data_label` goes on `assignments.csv` (each row mixes vehicle + pickup + hospital + demand)? | The demand row's label |
 | D7 | Tie-break: lexicographic (never trade a weighted person for time) or blended ε? | Lexicographic — my reading of "tie-breaker", not yet a lead ruling |
 | — | Short vs. long team-distribution PDF (whether `demand_points.csv` + `vehicles.csv` both exist) | Long version |
 | D5, D6 | *Resolved 2026-11-27:* §5 objective formula (vulnerable seats count double) · solver time budget (12 s total, best-found OK) | Answered — see DECISIONS.md "Resolved" |
+| D4, D8–D10 | *Resolved 2026-11-28:* `data_label` on outputs = the demand row's label · entrypoint takes the `Scenario` (raw graph, strip inside) · unserved reason split per-pickup · route formats (GeoJSON + CSV), `unserved.csv` + `data_label` column, `summary.json`, `est_travel_min` = full trip | Answered — see DECISIONS.md "Resolved" |
 
 ---
 
@@ -221,10 +255,12 @@ integration call, the acceptance suite, and the comparison/report.
 | Path | Role |
 |---|---|
 | `vehicle_allocation/models.py` | Typed records for every input row (each carrying `data_label`) |
-| `vehicle_allocation/loaders.py` | Validating loaders + the one-call scenario loader |
+| `vehicle_allocation/loaders.py` | Validating loaders + the one-call scenario loader + `index_by` |
 | `vehicle_allocation/travel.py` | Closed-road stripping, travel time, best-hospital selection |
 | `vehicle_allocation/solver.py` | CP-SAT allocator — assignments + unserved counts + totals (Chunk 3) |
-| `vehicle_allocation/allocation.py` | One-call entrypoint — signature reserved, body not started |
+| `vehicle_allocation/routes.py` | Route paths + geometry per assignment (Chunk 4) |
+| `vehicle_allocation/allocation.py` | One-call entrypoint: strip → travel → solve → routes → reason + summary (Chunk 4) |
+| `vehicle_allocation/outputs.py` | `write_outputs` — the five output files (Chunk 4) |
 | `data/toy/` | Toy-town scenario with the edge cases listed above |
 | `data/musi_corridor/` | Real Hyderabad Musi-corridor graph + 128 hospitals |
-| `tests/` | 80 tests: smoke, loaders, travel, solver, real-graph end-to-end |
+| `tests/` | 129 tests: smoke, loaders, travel, solver, routes, allocation, outputs, real-graph end-to-end |
