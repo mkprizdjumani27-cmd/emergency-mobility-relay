@@ -1,6 +1,6 @@
 """Emergency Mobility Relay — Vehicle Allocation Module."""
 
-from vehicle_allocation.allocation import run_allocation
+from vehicle_allocation.allocation import UnservedRow, run_allocation
 from vehicle_allocation.loaders import (
     SchemaError,
     load_closed_roads,
@@ -12,6 +12,8 @@ from vehicle_allocation.loaders import (
     load_scenario,
     load_vehicles,
 )
+from vehicle_allocation.outputs import write_outputs
+from vehicle_allocation.routes import Route, build_routes
 from vehicle_allocation.solver import (
     Assignment,
     SolveResult,
@@ -30,11 +32,14 @@ from vehicle_allocation.travel import (
 __all__ = [
     "Assignment",
     "PickupTravel",
+    "Route",
     "SchemaError",
     "SolveResult",
     "SolverConfig",
     "UnservedCount",
+    "UnservedRow",
     "best_hospitals",
+    "build_routes",
     "load_closed_roads",
     "load_demand",
     "load_graph",
@@ -48,4 +53,5 @@ __all__ = [
     "solve_allocation",
     "strip_closed_roads",
     "travel_min",
+    "write_outputs",
 ]

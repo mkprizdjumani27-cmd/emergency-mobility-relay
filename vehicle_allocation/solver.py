@@ -65,7 +65,7 @@ from dataclasses import dataclass
 import networkx as nx
 from ortools.sat.python import cp_model
 
-from vehicle_allocation.loaders import SchemaError
+from vehicle_allocation.loaders import SchemaError, index_by
 from vehicle_allocation.models import DataLabel, Demand, Pickup, Vehicle
 from vehicle_allocation.travel import PickupTravel, travel_min
 
@@ -166,17 +166,6 @@ class _Pair:
     minutes: float  # drive + pickup->hospital at this vehicle's speed (D2)
 
 
-def _index(items, attr: str, what: str) -> dict:
-    """Key records by ``attr``; duplicates are a contract breach, not data."""
-    out = {}
-    for item in items:
-        key = getattr(item, attr)
-        if key in out:
-            raise SchemaError(f"{what}: duplicate '{attr}' value {key!r}")
-        out[key] = item
-    return out
-
-
 def _check_config(config: SolverConfig) -> None:
     if not config.time_limit_s > 0:
         raise ValueError(f"time_limit_s must be > 0 (got {config.time_limit_s!r})")
@@ -224,10 +213,10 @@ def _new_solver(budget_s: float) -> cp_model.CpSolver:
 
 def _check_inputs(pickups, travels, demand, vehicles, graph) -> tuple[dict, dict, dict]:
     """Validate cross-file contracts; raise :class:`SchemaError` on any breach."""
-    pickup_by_id = _index(pickups, "pickup_id", "pickup_points.csv")
-    travel_by_id = _index(travels, "pickup_id", "travels")
-    demand_by_id = _index(demand, "pickup_id", "demand_points.csv")
-    _index(vehicles, "vehicle_id", "vehicles.csv")
+    pickup_by_id = index_by(pickups, "pickup_id", "pickup_points.csv")
+    travel_by_id = index_by(travels, "pickup_id", "travels")
+    demand_by_id = index_by(demand, "pickup_id", "demand_points.csv")
+    index_by(vehicles, "vehicle_id", "vehicles.csv")
 
     if set(pickup_by_id) != set(travel_by_id):
         raise SchemaError(

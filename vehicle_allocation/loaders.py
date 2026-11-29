@@ -45,6 +45,7 @@ from vehicle_allocation.models import (
 
 __all__ = [
     "SchemaError",
+    "index_by",
     "load_closed_roads",
     "load_demand",
     "load_graph",
@@ -58,6 +59,22 @@ __all__ = [
 
 class SchemaError(ValueError):
     """A file does not match the SCHEMAS.md contract."""
+
+
+def index_by(items: Iterable, attr: str, what: str) -> dict:
+    """Key records by ``attr`` for id lookups; duplicates are a contract
+    breach, not data — the same rule the loaders apply to id columns.
+
+    Shared by the solver and the route layer (was copied in both, caught by
+    the Chunk 4 review).
+    """
+    out = {}
+    for item in items:
+        key = getattr(item, attr)
+        if key in out:
+            raise SchemaError(f"{what}: duplicate '{attr}' value {key!r}")
+        out[key] = item
+    return out
 
 
 # Sentinel: "no default given" (0 / 1.0 are valid defaults, so None won't do).
