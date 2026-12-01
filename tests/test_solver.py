@@ -1,9 +1,10 @@
 """Chunk 3 tests: the CP-SAT allocator (PRD §2.2 + §5).
 
-Covers the solver seam end to end on the toy (PRD §4 invariants: capacity
-and remaining-demand caps, one trip per vehicle, ``no_route`` never
-assigned, insufficient fleet, baseline vs flood, label propagation) and the
-fine-grained semantics on synthetic fixtures where every number is exact:
+What stays here is solver-layer behaviour: a determinism guard on the toy,
+and the fine-grained semantics on synthetic fixtures where every number is
+exact. (The toy's PRD §4 criterion assertions moved to
+``test_acceptance.py`` in chunk 5 — ruling: every criterion pinned once,
+black-box on the emitted files.)
 
 * the §5 objective — ``priority_weight``, and **vulnerable seats counting
   double** (lead decision 2026-11-27: value = weight x passengers + one
@@ -109,38 +110,6 @@ def toy_scenario():
     }
 
 
-@pytest.fixture(scope="module")
-def toy_baseline(toy_scenario):
-    travels = best_hospitals(
-        toy_scenario["baseline"], toy_scenario["pickups"], toy_scenario["hospitals"]
-    )
-    return solve_allocation(
-        toy_scenario["baseline"],
-        toy_scenario["pickups"],
-        travels,
-        toy_scenario["demand"],
-        toy_scenario["vehicles"],
-    )
-
-
-@pytest.fixture(scope="module")
-def toy_flood(toy_scenario):
-    travels = best_hospitals(
-        toy_scenario["flood"], toy_scenario["pickups"], toy_scenario["hospitals"]
-    )
-    return solve_allocation(
-        toy_scenario["flood"],
-        toy_scenario["pickups"],
-        travels,
-        toy_scenario["demand"],
-        toy_scenario["vehicles"],
-    )
-
-
-def _demand_by_id(demand):
-    return {d.pickup_id: d for d in demand}
-
-
 def _served_by_pickup(result: SolveResult) -> dict[str, int]:
     out: dict[str, int] = {}
     for a in result.assignments:
@@ -152,75 +121,7 @@ def _unserved_by_id(result: SolveResult) -> dict[str, UnservedCount]:
     return {u.pickup_id: u for u in result.unserved}
 
 
-# --- toy: PRD §4 invariants --------------------------------------------------
-
-
-def test_toy_baseline_never_breaks_the_caps(toy_scenario, toy_baseline):
-    vehicles = {v.vehicle_id: v for v in toy_scenario["vehicles"]}
-    demand = _demand_by_id(toy_scenario["demand"])
-
-    # one trip per vehicle (PRD §2.2)
-    vehicle_ids = [a.vehicle_id for a in toy_baseline.assignments]
-    assert len(vehicle_ids) == len(set(vehicle_ids))
-
-    for a in toy_baseline.assignments:
-        assert a.passengers <= vehicles[a.vehicle_id].capacity  # never over capacity
-        assert a.passengers >= 1  # an assigned vehicle always carries someone
-    served = _served_by_pickup(toy_baseline)
-    for pid, count in served.items():
-        assert count <= demand[pid].demand_count  # never over remaining demand
-
-    # capacity edge cases (PRD §4): p1 demand == v1 capacity (40) -> exact fill;
-    # p5 demand of 1 with v4 larger than demand -> carries 1, not 2.
-    assert served["p1"] == 40
-    assert served.get("p5", 0) <= 1
-    assert toy_baseline.served <= sum(v.capacity for v in toy_scenario["vehicles"]) == 77
-
-
-def test_toy_no_route_pickup_is_never_assigned(toy_baseline, toy_scenario):
-    served = _served_by_pickup(toy_baseline)
-    unserved = _unserved_by_id(toy_baseline)
-    demand = _demand_by_id(toy_scenario["demand"])
-
-    # p3 sits on an island with no hospital: always no_route, never assigned.
-    assert "p3" not in served
-    assert unserved["p3"].unserved_count == demand["p3"].demand_count == 8
-    assert toy_baseline.served == 99 - sum(u.unserved_count for u in toy_baseline.unserved)
-
-
-def test_toy_insufficient_fleet_leaves_leftover(toy_baseline, toy_scenario):
-    # Reachable baseline demand 91 > total fleet capacity 77 (toy README):
-    # the leftover must show as unserved (PRD §4 "insufficient fleet").
-    assert toy_baseline.served <= 77
-    assert toy_baseline.served < 91
-    assert sum(u.unserved_count for u in toy_baseline.unserved) == 99 - toy_baseline.served
-    assert toy_baseline.served + sum(u.unserved_count for u in toy_baseline.unserved) == 99
-
-
-def test_toy_flood_differs_from_baseline(toy_scenario, toy_baseline, toy_flood):
-    # The closure n2-n9 severs the spur: p2 flips to no_route in flood mode,
-    # so it can never be assigned and its whole demand turns unserved.
-    base_served, flood_served = _served_by_pickup(toy_baseline), _served_by_pickup(toy_flood)
-    assert base_served.get("p2", 0) > 0
-    assert "p2" not in flood_served
-    assert _unserved_by_id(toy_flood)["p2"].unserved_count == 30
-    # the island is no_route in both modes
-    assert "p3" not in base_served and "p3" not in flood_served
-    # only p1 (demand == v1's capacity) is pinned: p2's freed capacity
-    # legitimately redistributes to p4/p5 in flood mode
-    assert base_served["p1"] == flood_served["p1"] == 40
-    assert toy_flood.served != toy_baseline.served
-
-
-def test_toy_labels_follow_the_demand_rows(toy_scenario, toy_baseline):
-    # D4 default (pending): assignments.csv carries the *demand* row's label,
-    # not the vehicle's (v1 is 'manual', p1 is 'simulated').
-    demand = _demand_by_id(toy_scenario["demand"])
-    assert {v.data_label for v in toy_scenario["vehicles"]} >= {"manual", "simulated"}
-    for a in toy_baseline.assignments:
-        assert a.data_label == demand[a.pickup_id].data_label
-    for u in toy_baseline.unserved:
-        assert u.data_label == demand[u.pickup_id].data_label
+# --- toy: solver-layer guards ------------------------------------------------
 
 
 def test_toy_deterministic_across_runs(toy_scenario):
@@ -311,25 +212,6 @@ def test_empty_scenario_returns_an_empty_result():
         assignments=[], unserved=[], served=0, total_demand=0,
         vehicles_used=0, weighted_value=0.0, optimal=True,
     )
-
-
-# --- synthetic: capacity / remaining-demand caps ------------------------------
-
-
-def test_caps_hold_when_demand_exceeds_the_fleet():
-    g = _bidir(("s1", "pa", 100.0), ("s1", "pb", 100.0), ("s2", "pa", 100.0), ("s2", "pb", 100.0))
-    result = _solve(
-        g,
-        [_p("A", "pa"), _p("B", "pb")],
-        [_t("A", "pa"), _t("B", "pb")],
-        [_d("A", 10), _d("B", 10)],
-        [_v("v1", "s1", 8), _v("v2", "s2", 6)],
-    )
-    assert result.served == 14  # 8 + 6 capacity is all there is
-    assert len(result.assignments) == 2  # one trip per vehicle
-    for a in result.assignments:
-        assert a.passengers <= {"v1": 8, "v2": 6}[a.vehicle_id]
-    assert sum(u.unserved_count for u in result.unserved) == 20 - 14
 
 
 # --- synthetic: the §5 objective ------------------------------------------------
@@ -423,24 +305,6 @@ def test_hospital_leg_counts_in_the_tie_break():
         [_v("v1", "v", 5)],
     )
     assert [a.pickup_id for a in result.assignments] == ["A"]
-
-
-def test_capacity_edge_cases_prd_section4():
-    # PRD §4: "demand exactly equal to capacity, demand of 1, and a vehicle
-    # larger than demand" — asserted exactly, not vacuously.
-    g = _bidir(("s1", "pa", 100.0), ("s2", "pb", 100.0))
-    result = _solve(
-        g,
-        [_p("A", "pa"), _p("B", "pb")],
-        [_t("A", "pa"), _t("B", "pb")],
-        [_d("A", 5), _d("B", 1)],
-        [_v("v1", "s1", 5), _v("v2", "s2", 5)],
-    )
-    assert _served_by_pickup(result) == {"A": 5, "B": 1}
-    by_vehicle = {a.vehicle_id: a.passengers for a in result.assignments}
-    assert by_vehicle["v1"] == 5  # demand exactly == capacity -> exact fill
-    assert by_vehicle["v2"] == 1  # demand of 1, vehicle larger than demand -> 1, not more
-    assert not result.unserved
 
 
 def test_tiebreak_flag_leaves_equal_value_solutions_to_stage_one():

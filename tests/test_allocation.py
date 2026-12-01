@@ -11,21 +11,21 @@ Rulings encoded here (session 2026-11-28):
   the pickup unreachable (always, whatever the fleet did), otherwise
   ``capacity_exhausted`` if the pickup received ≥1 vehicle and
   ``insufficient_fleet`` if it received none — a per-pickup, local rule.
+  (The toy-based §4 reason tests moved to ``test_acceptance.py`` in chunk 5;
+  the synthetic precedence cases stay here.)
 * **Summary**: PRD §3's four numbers plus diagnostics (weighted value,
   ``optimal`` flag, fleet size).
 """
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import networkx as nx
-import pytest
 
 from vehicle_allocation.allocation import UnservedRow, run_allocation
 from vehicle_allocation.loaders import load_scenario
-from vehicle_allocation.models import ClosedRoad, Demand, Hospital, Pickup, Scenario, Vehicle
+from vehicle_allocation.models import Demand, Hospital, Pickup, Scenario, Vehicle
 
 ROOT = Path(__file__).resolve().parents[1]
 TOY = ROOT / "data" / "toy"
@@ -89,33 +89,11 @@ def test_the_raw_graph_is_never_mutated():
     assert scenario.graph.has_edge("n2", "n5") is before is True
 
 
-def test_baseline_and_flood_from_the_same_raw_scenario_differ():
-    """Ch7's seam: same object, closures in or out."""
-    scenario = load_scenario(TOY)
-    baseline = run_allocation(replace(scenario, closed_roads=[]))
-    flood = run_allocation(scenario)
-    assert baseline["summary"]["served"] != flood["summary"]["served"]
-    # raw graph untouched by either run
-    assert scenario.graph.has_edge("n2", "n9")
-
-
 # --- reason enum (unserved.csv) ---------------------------------------------
 
 
 def _reasons(result) -> dict[str, UnservedRow]:
     return {u.pickup_id: u for u in result["unserved"]}
-
-
-def test_no_route_reason_wins_for_unreachable_pickups():
-    result = run_allocation(load_scenario(TOY))  # flood run
-    reasons = _reasons(result)
-    # p3 = island (always), p2 = cut off by the n2-n9 closure (flood only)
-    assert reasons["p3"].reason == "no_route"
-    assert reasons["p2"].reason == "no_route"
-    assert reasons["p3"].unserved_count == 8
-    # no_route pickups are never assigned
-    assert "p2" not in {a.pickup_id for a in result["assignments"]}
-    assert all(u.reason in {"no_route", "insufficient_fleet", "capacity_exhausted"} for u in result["unserved"])
 
 
 def test_capacity_exhausted_and_insufficient_fleet_in_one_run():
@@ -219,19 +197,7 @@ def test_summary_served_equals_the_sum_of_assignment_passengers():
     assert result["summary"]["served"] == sum(a.passengers for a in result["assignments"])
 
 
-# --- label propagation (PRD §4) ---------------------------------------------
-
-
-def test_labels_survive_from_inputs_to_every_layer():
-    scenario = load_scenario(TOY)
-    demand = {d.pickup_id: d for d in scenario.demand}
-    result = run_allocation(scenario)
-    for a in result["assignments"]:
-        assert a.data_label == demand[a.pickup_id].data_label
-    for r in result["routes"]:
-        assert r.data_label == demand[r.pickup_id].data_label
-    for u in result["unserved"]:
-        assert u.data_label == demand[u.pickup_id].data_label
+# --- label enum legality ------------------------------------------------------
 
 
 def test_every_data_label_is_a_legal_enum_value():
@@ -267,17 +233,6 @@ def test_no_vehicles_means_everything_unserved_as_insufficient_fleet():
     assert all(r.reason == "insufficient_fleet" for r in reasons.values())
     assert result["summary"]["vehicles_used"] == 0
     assert result["summary"]["served"] == 0
-
-
-def test_closed_road_never_appears_in_any_emitted_route():
-    """PRD §4's edge-by-edge check against closed_roads.csv, on output routes."""
-    scenario = load_scenario(TOY)
-    closed = {frozenset((c.u, c.v)) for c in scenario.closed_roads}
-    assert closed  # the toy's flood run really has closures to respect
-    result = run_allocation(scenario)
-    for r in result["routes"]:
-        for u, v in zip(r.node_path, r.node_path[1:]):
-            assert frozenset((u, v)) not in closed
 
 
 def test_unserved_row_record_shape():

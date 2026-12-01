@@ -1,10 +1,13 @@
-"""Chunk 4 tests: the output files (PRD §3 + §4 label/wording criteria).
+"""Chunk 4 tests: the output files (PRD §3 + §7 wording).
 
 ``write_outputs`` turns a ``run_allocation`` result into ``assignments.csv``,
 ``unserved.csv``, ``routes.csv``, ``routes.geojson`` and ``summary.json``.
 Pinned here: exact headers (SCHEMAS.md), the three-value ``reason`` enum,
-``data_label`` surviving into every file, the PRD §7 wording rule
+row↔result fidelity (including ``data_label``), the PRD §7 wording rule
 ("avoiding roads marked closed", never "safe"), and byte-determinism.
+Row-by-row label propagation from the input CSVs (and the §4 criterion
+values) lives in ``test_acceptance.py`` — chunk 5 ruling: pinned once, at
+the file boundary.
 """
 
 from __future__ import annotations
@@ -72,22 +75,9 @@ def test_assignments_csv_rows_match_the_result(toy_result, toy_files):
         assert row["vehicle_id"] == a.vehicle_id
         assert row["passengers"] == str(a.passengers)
         assert row["capacity"] == str(a.capacity)
-        assert int(row["passengers"]) <= int(row["capacity"])  # PRD §4 caps
         # est_travel_min is the full trip (drive + pickup->hospital), > 0
         assert float(row["est_travel_min"]) > 0
         assert row["data_label"] == a.data_label
-
-
-def test_labels_survive_into_both_csv_outputs(toy_result, toy_files):
-    paths, out = toy_files
-    from vehicle_allocation.models import DATA_LABELS
-
-    demand = {d.pickup_id: d.data_label for d in load_scenario(TOY).demand}
-    for row in _rows(out / "assignments.csv"):
-        assert row["data_label"] in DATA_LABELS
-        assert row["data_label"] == demand[row["pickup_id"]]
-    for row in _rows(out / "unserved.csv"):
-        assert row["data_label"] == demand[row["pickup_id"]]
 
 
 # --- unserved.csv ------------------------------------------------------------
@@ -103,13 +93,6 @@ def test_unserved_csv_header_and_reason_enum(toy_result, toy_files):
     for row in rows:
         assert row["reason"] in {"no_route", "insufficient_fleet", "capacity_exhausted"}
         assert int(row["unserved_count"]) > 0
-
-
-def test_flood_run_marks_the_cut_off_pickup_no_route_in_the_file(toy_files):
-    paths, out = toy_files
-    reasons = {r["pickup_id"]: r["reason"] for r in _rows(out / "unserved.csv")}
-    assert reasons["p3"] == "no_route"  # island, always
-    assert reasons["p2"] == "no_route"  # severed by the n2-n9 closure
 
 
 def test_file_totals_agree_with_the_summary(toy_result, toy_files):

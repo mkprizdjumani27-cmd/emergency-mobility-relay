@@ -47,17 +47,23 @@ vehicle_allocation/
                               edge length on input graph), best_hospitals (Dijkstra per pickup → nearest
                               by metres, no_route = None-triple), travel_min(distance_m, speed_kmh),
                               path_distance (Ch3's D2 drive-to-pickup tie-break seam)
-tests/test_smoke.py           2 passing (signature now (scenario, config))
-tests/test_loaders.py         Chunk 1 loader tests
-tests/test_travel.py          Chunk 2 travel tests + real-graph smoke (skips if data/musi_corridor absent)
-tests/test_solver.py          Chunk 3 solver tests (PRD §4 invariants on the toy, exact §5/D2 semantics
-                              on synthetic fixtures) + real-graph smoke (skips if data/musi_corridor absent)
-tests/test_routes.py          Chunk 4 route tests (path join, geometry, closed-road guard)
-tests/test_allocation.py      Chunk 4 entrypoint tests (reason enum, summary, labels, raw-graph safety)
-tests/test_outputs.py         Chunk 4 file tests (exact headers, wording rule, GeoJSON/WKT equality)
+tests/test_smoke.py           2 tests (signature now (scenario, config))
+tests/test_loaders.py         29 tests (Chunk 1 loaders)
+tests/test_travel.py          22 tests (Chunk 2) + real-graph smoke (skips if data/musi_corridor absent)
+tests/test_solver.py          20 tests (Chunk 3: §5 objective, D2 tie-break, exclusion rules,
+                              contract guards, toy determinism) + real-graph smoke — the toy PRD §4
+                              criterion tests moved to test_acceptance.py in Ch5
+tests/test_routes.py          14 tests (Chunk 4: path join, geometry, closed-road guard)
+tests/test_allocation.py      13 tests (Chunk 4: reason enum precedence, summary, label enum,
+                              raw-graph safety) — toy §4 reason/label tests moved to Ch5
+tests/test_outputs.py         16 tests (Chunk 4: exact headers, wording rule, GeoJSON/WKT equality)
+tests/test_acceptance.py      10 tests (Chunk 5: the PRD §4 acceptance suite — every criterion
+                              black-box on the emitted files, marker `acceptance`, run:
+                              uv run pytest -m acceptance) + real-graph full-pipeline smoke
+                              (skips if data/musi_corridor absent)
 ```
 
-Run: `uv sync` once, then `uv run pytest -q` (129 passing).
+Run: `uv sync` once, then `uv run pytest -q` (126 passing; `uv run pytest -m acceptance` runs the 10 criterion tests alone).
 
 ## Chunk plan — build order & status
 
@@ -68,7 +74,7 @@ Run: `uv sync` once, then `uv run pytest -q` (129 passing).
 | 2 | Travel-time + best hospital — strip closed roads, NetworkX time per pickup→hospital, nearest wins, `no_route` if unreachable | ✅ done, commit `6510814` |
 | 3 | CP-SAT allocator — one trip/vehicle, capacity + remaining-demand caps, maximize weighted people served, min-time tiebreak; includes PRD §5 `priority_weight`/`vulnerable_count` (default 1.0/0 → plain version) | ✅ done, commits `02f4816` + `83b5de6` |
 | 4 | Routes + output layer — node path + geometry, GeoJSON/CSV, `assignments.csv`, `unserved.csv` (3 reasons), summary | ✅ done, commit `a1cde94` |
-| 5 | Acceptance test suite — every PRD §4 criterion as pytest | ⬜ |
+| 5 | Acceptance test suite — every PRD §4 criterion as pytest | ✅ done, this commit |
 | 6 | Real-data integration — swap toy for `hyderabad_drive.graphml` + real files; clean call for app integrator | ⬜ |
 | 7 | Baseline vs flood + report numbers — same inputs with/without closures, diff, report stats | ⬜ |
 
@@ -138,12 +144,14 @@ Format: one row per issue; if unresolved, say what blocks it.
 | 22 | 2026-11-28 | 3 | Lead rulings this session: **vulnerable seats count double** (value = `priority_weight` per passenger + one extra per vulnerable passenger, counted first on partial service; bonus configurable, default 1.0) and **12 s total solver budget** (middle of 10–15 s; phase 1 capped at 70% so the tie-break always gets ≥30%) | Recorded as DECISIONS **D5/D6** (resolved). The *lexicographic* read of PRD's "small tie-breaker" (a weighted person always beats any time saving) is my build-to-assumption, not a lead ruling → open as **D7** |
 | 23 | 2026-11-28 | 3 | The 12 s budget has **no runtime test** (a wall-clock timing test would be flaky); stage 2 failing falls back to the stage-1 solution with `optimal=False` | Accepted test gap; revisit in Ch6 if real scenarios start timing out — then add an instance-based budget test |
 | 24 | 2026-11-28 | 3 | Wrong assumption (caught by my own test): flood-mode allocations would match baseline on *unaffected* pickups — freeing p2's 22 seats legitimately shifts capacity to p4/p5 | Proven false: only p1 (demand == v1's capacity) is pinned across modes; test asserts that instead of p4/p5 equality |
-| 25 | 2026-11-28 | 3 | Review (both axes) on `02f4816`: duplicated bonus/value formula + solver setup → extracted `_bonus_units`/`_value_units`/`_new_solver` (one expression for modelled *and* reported value); PRD §4 capacity edge cases asserted only vacuously on the toy (p5 could pass while unserved) | Fixed in `83b5de6`; exact assertions in `test_capacity_edge_cases_prd_section4`. Also: `use_time_tiebreak` kept (Ch0's `run_allocation` config contract names a tie-breaker knob) and now covered |
+| 25 | 2026-11-28 | 3 | Review (both axes) on `02f4816`: duplicated bonus/value formula + solver setup → extracted `_bonus_units`/`_value_units`/`_new_solver` (one expression for modelled *and* reported value); PRD §4 capacity edge cases asserted only vacuously on the toy (p5 could pass while unserved) | Fixed in `83b5de6`; exact assertions then in `test_capacity_edge_cases_prd_section4`, now in `test_acceptance.py` (Ch5: §4.5 twin + the toy edge-case test). Also: `use_time_tiebreak` kept (Ch0's `run_allocation` config contract names a tie-breaker knob) and now covered |
 
 | 26 | 2026-11-29 | 4 | Ch0's signature `(graph, pickups, vehicles, hospitals, config)` had **no place for `demand` or `closed_roads`** (#12) — but Ch4 must strip internally and demand drives solver + `unserved.csv`. User ruling: **pass the whole `Scenario`** | Implemented as `run_allocation(scenario, config)`; caller hands the raw graph, stripping happens inside on a copy; baseline = `replace(scenario, closed_roads=[])` (Ch7 seam). Ch0 smoke test updated; PRD §3 says "roughly", so the contract change is in-bounds |
 | 27 | 2026-11-29 | 4 | The `unserved.csv` split between `insufficient_fleet` and `capacity_exhausted` was undefined. User ruling: **per-pickup** — unreachable → `no_route` (always wins), pickup received ≥1 vehicle → `capacity_exhausted`, received none → `insufficient_fleet` | Implemented in `allocation._unserved_rows`; a *global* fleet-scarcity reading was rejected (one row's reason must not depend on other pickups). Toy flood run only produces `no_route` rows — the other two are pinned on synthetic fixtures |
 | 28 | 2026-11-29 | 4 | PRD §3 lists `unserved.csv` as 3 columns, but SCHEMAS conventions say `data_label` in **every** file (PRD §4: labels must reach outputs); `summary.json` format was also unspecified. User rulings: add the 4th column; emit `summary.json` | `unserved.csv` = `pickup_id,unserved_count,reason,data_label` — SCHEMAS §Outputs amended. `summary.json` carries `data_labels` (distinct labels in the run) since an aggregate has no single label |
 | 29 | 2026-11-29 | 4 | User rulings: **`est_travel_min` = full trip** (drive + pickup→hospital, unchanged from the solver); routes emitted as **both** `routes.csv` (WKT geometry) and `routes.geojson`; **D4 → the demand row's label** | D4 flipped to ✅ in DECISIONS. The two route formats are written coordinate-identical (both shortest round-trip floats) so parsing one yields the other — pinned by `test_routes_csv_and_geojson_coordinates_are_identical` |
 | 30 | 2026-11-29 | 4 | Review (both axes) before commit: (a) `routes.py` docstring *claimed* an edge-by-edge closed-road check that existed only in tests → implemented a real `closed_roads=` guard (SchemaError on any closed hop, either direction); (b) `_index` duplicated solver↔routes → extracted `loaders.index_by`; (c) `allocation.py` had become entrypoint + serialization → split out `outputs.py`; (d) WKT `%.6f` vs GeoJSON full precision mismatched the "same" geometry → both now round-trip-identical; (e) smoke test swallowed every exception → pinned `AttributeError`; (f) summary had no label → `data_labels` | Fixed pre-commit. **Accepted judgement calls:** test files keep their own 6-line `_bidir` helper (conftest churn not worth it); tests pin the `reason`/wording literals *instead of* importing `REASONS`/`AVOID_NOTE` (importing the impl constant would let drift pass silently); PRD-unrequested extras kept and documented (summary diagnostics, byte-determinism, mkdir, POINT fallback for one-node routes) |
+| 31 | 2026-12-01 | 5 | User rulings from the pre-build grill, all now binding for the acceptance suite: (1) **black-box** — run `load_scenario → run_allocation → write_outputs` and assert on the **emitted files**; (2) criteria-specific tests **relocate** into `test_acceptance.py`, layer files keep only layer-specific tests (no criterion pinned twice *across layers*); (3) baseline-vs-flood asserts **specific expected differences**, not just "results differ"; (4) `acceptance` pytest marker registered in `pyproject.toml` (`uv run pytest -m acceptance`); (5) toy coverage **+ one real-graph smoke criterion**, skip-if-absent like the other Musi tests | Implemented: 10 tests in `tests/test_acceptance.py`. Note the suite count moved **129 → 126** — 11 scattered criterion tests were removed from the layer files and replaced by 10 dedicated ones (net −1 by design, not lost coverage: the survivors re-express every assertion at the file boundary) |
+| 32 | 2026-12-01 | 5 | Review (both axes) on the uncommitted Ch5 changeset: (a) `test_outputs.py` docstring still claimed `data_label` was pinned there after the label test moved → docstring corrected; (b) fixtures returned bare tuples → `baseline[1]` was opaque → now `SimpleNamespace(.result/.out)`; (c) the same literal pinned twice *inside* acceptance (p2==22 in §4.3+§4.6, p1==40 in §4.5+§4.6, the n2-n5 raw-graph check duplicating `test_the_raw_graph_is_never_mutated`) → deduped so each number has one owning test; (d) the real-graph smoke's *flood* leg could pass vacuously if the closure zeroed the run → added non-vacuity guards (flood rows non-empty, served > 0); (e) the file-boundary enum check (`data_label in DATA_LABELS`) was dropped during the move → restored in §4.7; (f) relocation left dead code → removed `toy_baseline`/`toy_flood` fixtures, `_demand_by_id`, and the now-unused `pytest`/`replace`/`ClosedRoad` imports; (g) stray `):` typo in `test_solver.py`'s docstring | Fixed pre-commit. **Accepted judgement calls:** exact ground-truth pins (77/22/4, 61/38/3, the full unserved map) kept — ruling (3) asked for specific differences and the seeded CP-SAT run is deterministic (`optimal=True`); per-file `_rows`/helper duplication kept per row 30's precedent; §4.1/§4.4/§4.5 each have a toy test **and** a relocated synthetic exact twin — annotated in the acceptance module's criterion→test map rather than deleted |
 
 _(append new rows below; renumber)_

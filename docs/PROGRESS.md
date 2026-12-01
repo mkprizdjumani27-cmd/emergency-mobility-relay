@@ -1,15 +1,17 @@
 # Progress — Vehicle Allocation Module
 
-**Snapshot: 2026-11-29.** What the module must deliver (per the PRD), what is
+**Snapshot: 2026-12-01.** What the module must deliver (per the PRD), what is
 built and verified today, what is missing, and how much is left.
 
-**TL;DR:** Every core-logic step is now built: input handling, hospital
-selection, the vehicle-assignment optimizer, and — new since yesterday —
-**route generation, the output files, and the one-call entrypoint** the app
-integrator needs. Running one call now produces `assignments.csv`,
-`unserved.csv` (with reasons), `routes.geojson` + `routes.csv`, and
-`summary.json`. What remains is the acceptance-test suite, the full real-data
-run, and the baseline-vs-flood report — roughly **two-thirds built**.
+**TL;DR:** Every core-logic step is built — input handling, hospital
+selection, the vehicle-assignment optimizer, route generation, the output
+files, and the one-call entrypoint — and as of today the **PRD §4 acceptance
+suite** is in place: every acceptance criterion now has a dedicated
+black-box test that runs the full pipeline and asserts on the emitted files.
+Running one call produces `assignments.csv`, `unserved.csv` (with reasons),
+`routes.geojson` + `routes.csv`, and `summary.json`. What remains is the
+full real-data run and the baseline-vs-flood report — roughly **a quarter
+left**.
 
 ---
 
@@ -36,7 +38,7 @@ be served and why. Concretely, the module must:
 
 ---
 
-## Built and working (129 automated tests passing)
+## Built and working (126 automated tests passing)
 
 ### Input pipeline — complete
 
@@ -159,6 +161,40 @@ be served and why. Concretely, the module must:
 - `write_outputs(result, out_dir)` turns that dict into the five files
   above; computation stays pure, file IO is its own layer.
 
+### Acceptance test suite — complete (PRD §4)
+
+- **Every PRD §4 criterion has a dedicated test** in one place,
+  `tests/test_acceptance.py`, each running the public pipeline
+  (`load_scenario` → `run_allocation` → `write_outputs`) and asserting on
+  the **emitted files** — the exact surface the app integrator consumes:
+  - §4.1 capacity: no vehicle ever carries more than its capacity (checked
+    against the *input* `vehicles.csv`, so a wrong capacity column can't
+    self-certify), one trip per vehicle, no pickup served beyond its demand;
+    plus an exact synthetic fleet-shortfall case;
+  - §4.2 closed roads: every emitted route checked **edge by edge against
+    `closed_roads.csv`** — and non-vacuously: the baseline run provably
+    drives closed roads, the flood run never does;
+  - §4.3 `no_route`: the island (`p3`) and the closure-severed pickup (`p2`)
+    appear in `unserved.csv` with reason `no_route` and are never assigned;
+  - §4.4 insufficient fleet: leftover demand beyond fleet capacity shows as
+    unserved, with the exact per-pickup reason split;
+  - §4.5 capacity edge cases: demand exactly equal to capacity, demand of 1,
+    and a vehicle larger than demand — asserted exactly, on the toy and on a
+    synthetic town;
+  - §4.6 baseline vs flood: specific expected differences (served 77→61,
+    vehicles 4→3, `p2` served→`no_route`, `p5` unserved→served), not just
+    "results differ";
+  - §4.7 labels: every row of every output file carries its demand row's
+    `data_label` (not the vehicle's), with both modes covered.
+- Plus one **real-graph end-to-end smoke criterion** on the Musi-corridor
+  data (skips when that gitignored data is absent).
+- Runnable in isolation: `uv run pytest -m acceptance` (marker registered in
+  `pyproject.toml`).
+- The criterion assertions that previously lived scattered in the layer test
+  files were **moved here, not duplicated** — the layer files now keep only
+  layer-specific behaviour (solver semantics, reason-assembly edge cases,
+  exact file headers, wording rules).
+
 ### Test and data foundation — complete
 
 - **Toy dataset:** an 11-node town with deliberately placed edge cases —
@@ -168,32 +204,28 @@ be served and why. Concretely, the module must:
   fleet). A README records which case each fixture demonstrates.
 - **Real data, pulled ahead of need:** the Musi river corridor drive graph
   (real one-ways) and 128 hospitals, pulled from OpenStreetMap.
-- **129 automated tests** covering: schema validation, label propagation,
+- **126 automated tests** covering: schema validation, label propagation,
   closed-road removal (both directions, multigraph-safe), exact travel
   distances, `no_route` marking, baseline-vs-flood difference, a cross-check
   of computed reachability against the known-good reachability file, the
   optimizer's capacity / one-trip-per-vehicle / weighted-objective
   semantics, route paths + geometry + the closed-road guard, the reason
-  enum, the exact output-file headers and wording rules, and the
-  real-graph end-to-end runs (travel and solver).
+  enum, the exact output-file headers and wording rules, the dedicated
+  PRD §4 acceptance suite (10 tests), and the real-graph end-to-end runs
+  (travel, solver, and full pipeline).
 
 ---
 
 ## Not built yet
 
-- **Acceptance test suite** — every PRD §4 criterion as an explicit test.
-  Every criterion now has *some* layer enforcing it — including against the
-  emitted output files, which this chunk unblocked (capacity, insufficient
-  fleet, capacity edge cases, `no_route`, the weighted objective, no closed
-  road in any route path, label propagation into both CSVs, baseline vs
-  flood differ). What's left is pinning them as dedicated per-criterion
-  tests in one place (Chunk 5).
 - **Full real-data run.** The travel, solver and route/output stages run on
-  the toy; a complete scenario run on the real graph needs the real
-  pickup/demand/vehicle files (see "Waiting on others").
+  the toy, and the acceptance suite exercises the full pipeline on the real
+  graph with synthetic pickup/demand/vehicle records; a complete scenario run
+  on the real graph still needs the real pickup/demand/vehicle files (see
+  "Waiting on others").
 - **Baseline-vs-flood comparison and report numbers** — the entrypoint now
-  supports both modes from one raw scenario; the diff and report statistics
-  are scheduled last (Days 9–10).
+  supports both modes from one raw scenario (the acceptance suite asserts the
+  toy diff); the report statistics are scheduled last (Days 9–10).
 
 ---
 
@@ -208,20 +240,20 @@ be served and why. Concretely, the module must:
 | Route generation + map geometry | **Done** |
 | Output files (assignments / unserved / routes / summary) | **Done** |
 | One-call entrypoint for the app | **Done** — `run_allocation(scenario, config)` + `write_outputs` |
-| Acceptance tests (PRD §4) | Every criterion covered at some layer (incl. output files); dedicated per-criterion tests remain — **Chunk 5** |
+| Acceptance tests (PRD §4) | **Done** — one dedicated black-box test per criterion, asserting on the emitted files (`tests/test_acceptance.py`, runnable via `pytest -m acceptance`) |
 | Full real-data run | Travel + solver stages proven; full run waiting on teammate files |
 | Baseline-vs-flood report numbers | **Not started** (scheduled last; entrypoint already supports both modes) |
 
 **Estimate:** by feature area, everything that produces numbers — inputs,
-scenario handling, travel, optimization, routes, outputs and the entrypoint —
-is complete. What remains is verification and reporting: the acceptance
-suite, the real-data run, and the comparison/report. Roughly **two-thirds of
-the module built.**
+scenario handling, travel, optimization, routes, outputs, the entrypoint **and
+the acceptance suite** — is complete. What remains is verification on real
+data and reporting: the real-data run and the comparison report. Roughly **a
+quarter of the module left.**
 
 In PRD-schedule terms: the spec, contracts, and toy-data phase (days 1–4) is
-finished, and all four core-logic steps (travel, assignment, routes,
-reporting) are done. What remains is days 8–10 — the acceptance suite, the
-integration run, and the baseline-vs-flood comparison.
+finished, all four core-logic steps (travel, assignment, routes, reporting)
+are done, and the day-7 acceptance milestone is met. What remains is days
+8–10 — the integration run and the baseline-vs-flood comparison.
 
 ---
 
@@ -263,4 +295,4 @@ integration run, and the baseline-vs-flood comparison.
 | `vehicle_allocation/outputs.py` | `write_outputs` — the five output files (Chunk 4) |
 | `data/toy/` | Toy-town scenario with the edge cases listed above |
 | `data/musi_corridor/` | Real Hyderabad Musi-corridor graph + 128 hospitals |
-| `tests/` | 129 tests: smoke, loaders, travel, solver, routes, allocation, outputs, real-graph end-to-end |
+| `tests/` | 126 tests: smoke, loaders, travel, solver, routes, allocation, outputs, the PRD §4 acceptance suite (`test_acceptance.py`, `pytest -m acceptance`), real-graph end-to-end |
