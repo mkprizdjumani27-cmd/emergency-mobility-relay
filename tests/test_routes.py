@@ -13,11 +13,11 @@ drive + hospital legs, so geometry, path and distance can never drift apart.
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import networkx as nx
 import pytest
 
+from support import bidir, TOY
 from vehicle_allocation.loaders import (
     SchemaError,
     load_closed_roads,
@@ -32,15 +32,7 @@ from vehicle_allocation.routes import Route, build_routes
 from vehicle_allocation.solver import Assignment, solve_allocation
 from vehicle_allocation.travel import PickupTravel, best_hospitals, strip_closed_roads
 
-ROOT = Path(__file__).resolve().parents[1]
-TOY = ROOT / "data" / "toy"
 
-def _bidir(*edges: tuple[str, str, float]) -> nx.DiGraph:
-    g = nx.DiGraph()
-    for u, v, length in edges:
-        g.add_edge(u, v, length=float(length))
-        g.add_edge(v, u, length=float(length))
-    return g
 
 def _with_coords(g: nx.DiGraph, node: str, lon: float, lat: float) -> nx.DiGraph:
     g.add_node(node, x=lon, y=lat)
@@ -135,9 +127,9 @@ def test_geometry_is_lon_lat_per_node_from_the_graph(toy_routes):
         assert len(route.geometry) == len(route.node_path)
         for node, (lon, lat) in zip(route.node_path, route.geometry):
             assert (lon, lat) == (graph.nodes[node]["x"], graph.nodes[node]["y"])
-        # toy sits in Hyderabad: lon ~78.4, lat ~17.3 (x = lon, y = lat)
-        assert all(78.0 < lon < 79.0 for lon, _ in route.geometry)
-        assert all(17.0 < lat < 18.0 for _, lat in route.geometry)
+        # toy sits in Hyderabad, Sindh: lon ~68.36, lat ~25.39 (x = lon, y = lat)
+        assert all(68.0 < lon < 69.0 for lon, _ in route.geometry)
+        assert all(25.0 < lat < 26.0 for _, lat in route.geometry)
 
 def test_route_distance_matches_the_assignment_legs(toy_routes):
     by_vehicle = {a.vehicle_id: a for a in toy_routes["solve"].assignments}
@@ -154,7 +146,7 @@ def test_route_carries_the_demand_rows_data_label(toy_routes):
 
 def test_route_path_is_the_shortest_detour_around_a_missing_edge():
     # a-b-c straight; a-d-c exists but its first hop is longer: shortest wins
-    g = _bidir(("a", "b", 100.0), ("b", "c", 100.0), ("a", "d", 300.0), ("d", "c", 100.0))
+    g = bidir(("a", "b", 100.0), ("b", "c", 100.0), ("a", "d", 300.0), ("d", "c", 100.0))
     for n, lon in (("a", 1.0), ("b", 1.1), ("c", 1.2), ("d", 1.1)):
         _with_coords(g, n, lon, 3.0)
     travels = [_travel("p1", "b", ("b", "c"))]
@@ -163,8 +155,22 @@ def test_route_path_is_the_shortest_detour_around_a_missing_edge():
     assert routes[0].node_path == ("a", "b", "c")
     assert routes[0].distance_m == pytest.approx(200.0)
 
+def test_osm_edge_geometry_is_spliced_between_path_nodes():
+    """An OSM edge's curve points (shortest parallel arc) appear between its nodes."""
+    g = nx.MultiDiGraph()
+    g.add_node("a", x=1.0, y=3.0)
+    g.add_node("b", x=1.2, y=3.0)
+    g.add_edge("a", "b", length=100.0, geometry="LINESTRING (1.0 3.0, 1.1 3.05, 1.2 3.0)")
+    g.add_edge("a", "b", length=900.0, geometry="LINESTRING (1.0 3.0, 1.1 9.9, 1.2 3.0)")
+    travels = [_travel("p1", "a", ("a", "b"))]
+    vehicles = [Vehicle("v1", "van", 10, "a", 30.0, "manual")]
+    (route,) = build_routes(g, [_assignment()], vehicles, travels)
+    assert route.geometry == ((1.0, 3.0), (1.1, 3.05), (1.2, 3.0))
+    assert route.distance_m == pytest.approx(100.0)
+
+
 def test_unknown_vehicle_on_an_assignment_is_rejected():
-    g = _with_coords(_bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
+    g = _with_coords(bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
     _with_coords(g, "b", 1.1, 2.0)
 
     with pytest.raises(SchemaError, match="vehicle"):
@@ -176,7 +182,7 @@ def test_unknown_vehicle_on_an_assignment_is_rejected():
         )
 
 def test_duplicate_vehicle_ids_are_rejected():
-    g = _with_coords(_bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
+    g = _with_coords(bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
     _with_coords(g, "b", 1.1, 2.0)
 
     dup = Vehicle("v1", "van", 10, "a", 30.0, "manual")
@@ -186,7 +192,7 @@ def test_duplicate_vehicle_ids_are_rejected():
 def test_assignment_pointing_at_a_no_route_pickup_is_rejected():
     """Solver never assigns a ``no_route`` pickup (PRD §4) — if it ever did,
     the route layer must fail loudly rather than emit an empty path."""
-    g = _with_coords(_bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
+    g = _with_coords(bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
     _with_coords(g, "b", 1.1, 2.0)
 
     vehicle = Vehicle("v1", "van", 10, "a", 30.0, "manual")
@@ -194,7 +200,7 @@ def test_assignment_pointing_at_a_no_route_pickup_is_rejected():
         build_routes(g, [_assignment()], [vehicle], [_no_route_travel("p1")])
 
 def test_assignment_with_unknown_pickup_travel_is_rejected():
-    g = _with_coords(_bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
+    g = _with_coords(bidir(("a", "b", 100.0)), "a", 1.0, 2.0)
     _with_coords(g, "b", 1.1, 2.0)
 
     vehicle = Vehicle("v1", "van", 10, "a", 30.0, "manual")
@@ -202,7 +208,7 @@ def test_assignment_with_unknown_pickup_travel_is_rejected():
         build_routes(g, [_assignment()], [vehicle], [_travel("other", "b", ("b",))])
 
 def test_node_without_coordinates_is_rejected():
-    g = _bidir(("a", "b", 100.0))  # no x/y attributes at all
+    g = bidir(("a", "b", 100.0))  # no x/y attributes at all
 
     vehicle = Vehicle("v1", "van", 10, "a", 30.0, "manual")
     with pytest.raises(SchemaError, match="x"):
@@ -223,7 +229,7 @@ def test_raw_graph_plus_closed_roads_fails_loudly_on_a_closed_hop():
     SchemaError, never a route over a closed road."""
     from vehicle_allocation.models import ClosedRoad
 
-    g = _bidir(("a", "b", 100.0), ("b", "c", 100.0))
+    g = bidir(("a", "b", 100.0), ("b", "c", 100.0))
     for n, lon in (("a", 1.0), ("b", 1.1), ("c", 1.2)):
         _with_coords(g, n, lon, 3.0)
     vehicles = [Vehicle("v1", "van", 10, "a", 30.0, "manual")]

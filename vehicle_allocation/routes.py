@@ -1,4 +1,4 @@
-"""Route generation (Chunk 4, PRD §2.3): node path + geometry per assignment.
+"""Route generation (PRD §2.3): node path + geometry per assignment.
 
 Implements "generate the route for each assignment as the node path plus
 geometry for the map" — one :class:`Route` per solver assignment, the **full
@@ -13,10 +13,12 @@ Design notes:
   closed road; ``build_routes`` re-checks each hop anyway so a caller who
   passes the raw graph fails loudly instead of emitting a "safe"-looking
   route (PRD §4 / §7).
-* **Geometry** is ``(lon, lat)`` per node, straight from the node's ``x`` /
-  ``y`` attributes (GraphML convention, GeoJSON order) — no projection, no
-  interpolation: the map draws exactly the nodes the path visits. Nodes
-  without usable coordinates are a :class:`SchemaError`, not a silent gap.
+* **Geometry** is ``(lon, lat)`` pairs (GeoJSON order) from each path
+  node's ``x`` / ``y``. Where an edge carries an OSM ``geometry`` WKT
+  LineString (osmnx writes one for every simplified, curved street), its
+  interior points are spliced in between the two nodes, so the map follows
+  the road instead of a straight chord. Nodes without usable coordinates are
+  a :class:`SchemaError`, not a silent gap.
 * **Distance is recomputed from the emitted path** (sum of edge ``length``s,
   minimum over parallel arcs — the same weight semantics NetworkX used) so
   ``node_path``, ``geometry`` and ``distance_m`` always describe the *same*
@@ -49,8 +51,9 @@ class Route:
     """One vehicle's full trip — row of ``routes.csv`` / Feature of
     ``routes.geojson``.
 
-    ``node_path`` runs start → pickup → hospital; ``geometry`` holds one
-    ``(lon, lat)`` pair per node, index-aligned with ``node_path``.
+    ``node_path`` runs start → pickup → hospital; ``geometry`` holds the
+    ``(lon, lat)`` line through those nodes, plus any curve points the
+    graph's edge geometry adds between them.
     """
 
     vehicle_id: str
@@ -75,15 +78,22 @@ def _coords(graph: nx.Graph, node: str) -> tuple[float, float]:
     return (float(data["x"]), float(data["y"]))
 
 
-def _edge_length(graph: nx.Graph, u: str, v: str) -> float:
-    """Length of one hop; minimum over parallel arcs (NetworkX's weight rule)."""
-    try:
-        data = graph[u][v]
-    except KeyError:  # pragma: no cover - a path node pair always exists
-        raise SchemaError(f"route: path step ({u!r}, {v!r}) is not an edge of the graph") from None
+def _edge_data(graph: nx.Graph, u: str, v: str) -> dict:
+    """Attributes of one hop; the shortest arc on multigraphs (NetworkX's weight rule)."""
+    data = graph[u][v]
     if graph.is_multigraph():
-        return min(float(d["length"]) for d in data.values())
-    return float(data["length"])
+        return min(data.values(), key=lambda d: float(d["length"]))
+    return data
+
+
+def _curve_points(edge: dict) -> list[tuple[float, float]]:
+    """Interior ``(lon, lat)`` points of an edge's WKT ``LINESTRING``, if any."""
+    wkt = edge.get("geometry")
+    if not isinstance(wkt, str) or not wkt.startswith("LINESTRING") or "(" not in wkt:
+        return []
+    body = wkt[wkt.index("(") + 1 : wkt.rindex(")")]
+    points = [tuple(float(c) for c in pt.split()[:2]) for pt in body.split(",")]
+    return points[1:-1]  # the endpoints are the path nodes themselves
 
 
 def build_routes(
@@ -132,7 +142,7 @@ def build_routes(
                 f"no_route — an unreachable pickup must never be assigned (PRD §4)"
             )
 
-        # travel.path starts at the pickup's node (Ch2's Dijkstra source).
+        # travel.path starts at the pickup's node (best_hospitals' Dijkstra source).
         pickup_node = travel.path[0]
         if pickup_node == veh.start_node:
             drive: list[str] = []
@@ -155,15 +165,20 @@ def build_routes(
                     f"listed in closed_roads.csv — was the raw graph passed "
                     f"instead of the stripped one?"
                 )
-        geometry = tuple(_coords(graph, n) for n in node_path)
-        distance = sum(_edge_length(graph, u, v) for u, v in zip(node_path, node_path[1:]))
+        geometry = [_coords(graph, node_path[0])]
+        distance = 0.0
+        for u, v in zip(node_path, node_path[1:]):
+            edge = _edge_data(graph, u, v)
+            distance += float(edge["length"])
+            geometry += _curve_points(edge)
+            geometry.append(_coords(graph, v))
         routes.append(
             Route(
                 vehicle_id=a.vehicle_id,
                 pickup_id=a.pickup_id,
                 hospital_id=a.hospital_id,
                 node_path=node_path,
-                geometry=geometry,
+                geometry=tuple(geometry),
                 distance_m=distance,
                 data_label=a.data_label,
             )

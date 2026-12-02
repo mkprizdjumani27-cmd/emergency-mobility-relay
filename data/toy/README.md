@@ -39,7 +39,7 @@ Node attributes `x` (lon) and `y` (lat); edge attribute `length` (metres).
 | `v1` bus | `n1` | 40 | Capacity exactly equals `p1` demand. |
 | `v2` van | `n4` | 15 | |
 | `v3` boat | `n6` | 20 | |
-| `v4` ambulance | `"17.301,78.419"` → resolves to `n3` | 2 | Exercises **lat/lon → nearest-node** resolution. |
+| `v4` ambulance | `"25.391,68.379"` → resolves to `n3` | 2 | Exercises **lat/lon → nearest-node** resolution. |
 
 Total capacity 77 < reachable baseline demand (91) → **`insufficient_fleet`** is
 demonstrated, in addition to the `no_route` cases.
@@ -49,7 +49,7 @@ demonstrated, in addition to the `no_route` cases.
 | Edge | Effect |
 |---|---|
 | `n2–n9` | Cuts the spur → `p2` becomes `no_route` (baseline vs flood, Ch7). |
-| `n2–n5` | Forces a detour across the grid (routes must avoid it, Ch4). |
+| `n2–n5` | 1000 m, so v1's baseline trip `n1 n2 n5 n6 n7` (3700 m) strictly beats `n1 n4 n5 n6 n7` (3800 m); closing it forces that detour. |
 
 Rows are **unordered** — each blocks that road in both directions. The raw
 `toy_town.graphml` still contains these roads; `run_allocation` strips them

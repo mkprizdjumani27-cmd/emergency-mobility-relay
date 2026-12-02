@@ -20,11 +20,11 @@ black-box on the emitted files.)
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import networkx as nx
 import pytest
 
+from support import bidir, requires_real_graph, TOY
 from vehicle_allocation.loaders import (
     SchemaError,
     load_closed_roads,
@@ -44,21 +44,7 @@ from vehicle_allocation.solver import (
 )
 from vehicle_allocation.travel import PickupTravel, best_hospitals, strip_closed_roads
 
-ROOT = Path(__file__).resolve().parents[1]
-TOY = ROOT / "data" / "toy"
-REAL_DIR = ROOT / "data" / "musi_corridor"
-
-
 # --- helpers --------------------------------------------------------------
-
-
-def _bidir(*edges: tuple[str, str, float]) -> nx.DiGraph:
-    """Undirected-by-convention toy graph: every road exists both ways."""
-    g = nx.DiGraph()
-    for u, v, length in edges:
-        g.add_edge(u, v, length=float(length))
-        g.add_edge(v, u, length=float(length))
-    return g
 
 
 def _p(pid: str, node: str, label: str = "simulated") -> Pickup:
@@ -144,11 +130,22 @@ def test_toy_deterministic_across_runs(toy_scenario):
 # --- synthetic: exclusion rules ---------------------------------------------
 
 
+def test_several_vehicles_share_one_pickup_up_to_its_demand():
+    # demand 8, two 5-seat vans: together they carry exactly 8 (5 + 3)
+    g = bidir(("a", "b", 100.0))
+    result = _solve(
+        g, [_p("p1", "b")], [_t("p1", "b")], [_d("p1", 8)],
+        [_v("v1", "a", 5), _v("v2", "a", 5)],
+    )
+    assert sorted(a.passengers for a in result.assignments) == [3, 5]
+    assert result.served == 8 and result.unserved == []
+
+
 def test_vehicle_outside_the_pickups_component_is_never_assigned():
     # D2's "not in feasibility" read: a vehicle that physically cannot reach
     # a pickup (real graph = 38 components, KNOWN_ISSUES #11) is a forbidden
     # pair — distinct from "no time budget".
-    g = _bidir(("pa", "ha", 500.0))  # pickup/hospital component
+    g = bidir(("pa", "ha", 500.0))  # pickup/hospital component
     g.add_edge("vlonely", "vlonely", length=10.0)  # isolated component
     result = _solve(
         g,
@@ -165,7 +162,7 @@ def test_vehicle_outside_the_pickups_component_is_never_assigned():
 def test_zero_and_missing_demand_rows_attract_no_vehicle():
     # demand 0 and "no demand row at all" both mean nobody to move (SCHEMAS:
     # a pickup need not appear in demand_points.csv).
-    g = _bidir(("start", "pa", 100.0), ("start", "pb", 100.0), ("start", "pc", 100.0))
+    g = bidir(("start", "pa", 100.0), ("start", "pb", 100.0), ("start", "pc", 100.0))
     result = _solve(
         g,
         [_p("A", "pa"), _p("B", "pb"), _p("C", "pc")],
@@ -182,7 +179,7 @@ def test_zero_and_missing_demand_rows_attract_no_vehicle():
 
 
 def test_no_route_pickup_is_excluded_and_counted_unserved():
-    g = _bidir(("start", "pa", 100.0), ("start", "pb", 100.0))
+    g = bidir(("start", "pa", 100.0), ("start", "pb", 100.0))
     result = _solve(
         g,
         [_p("A", "pa"), _p("B", "pb")],
@@ -198,7 +195,7 @@ def test_no_route_pickup_is_excluded_and_counted_unserved():
 
 
 def test_no_vehicles_means_everything_unserved():
-    g = _bidir(("pa", "ha", 500.0))
+    g = bidir(("pa", "ha", 500.0))
     result = _solve(g, [_p("A", "pa")], [_t("A", "pa")], [_d("A", 5)], [])
     assert result.assignments == []
     assert result.served == 0
@@ -220,7 +217,7 @@ def test_empty_scenario_returns_an_empty_result():
 def test_priority_weight_trades_people_for_urgency():
     # v1 (cap 4) is far from A, near B; v2 (cap 3) the other way round.
     # A: demand 5, weight 5.0 -> B: demand 5, weight 1.0.
-    g = _bidir(
+    g = bidir(
         ("s1", "pb", 100.0), ("s2", "pa", 100.0),
         ("s1", "pa", 1000.0), ("s2", "pb", 1000.0),
     )
@@ -249,7 +246,7 @@ def test_vulnerable_seats_count_double():
     # Lead decision 2026-11-27: value = weight x passengers + one extra x
     # weight per *vulnerable* passenger (counted first). A=5/5 vulnerable is
     # worth 10 to the solver; B (6 plain, closer to the vehicle) is worth 5.
-    g = _bidir(("v", "pb", 100.0), ("pb", "pa", 1000.0))
+    g = bidir(("v", "pb", 100.0), ("pb", "pa", 1000.0))
     pickups = [_p("A", "pa"), _p("B", "pb")]
     travels = [_t("A", "pa"), _t("B", "pb")]
     demand = [_d("A", 5, vulnerable=5), _d("B", 6)]
@@ -269,7 +266,7 @@ def test_vulnerable_seats_count_double():
 def test_tiny_priority_weight_is_not_starved():
     # priority_weight 0.0001 rounds to 0 at integer scale; the solver must
     # still serve it (a >0 weight can never be worth 0 — KNOWN_ISSUES log).
-    g = _bidir(("start", "pa", 100.0))
+    g = bidir(("start", "pa", 100.0))
     result = _solve(g, [_p("A", "pa")], [_t("A", "pa")], [_d("A", 5, weight=0.0001)],
                     [_v("v1", "start", 5)])
     assert result.served == 5
@@ -282,7 +279,7 @@ def test_drive_to_pickup_counts_in_the_tie_break():
     # Equal value (5 people either way), equal hospital legs: only the
     # drive differs -> the nearer pickup wins. This is D2: the drive is
     # never in the objective's main term, only in the tie-break.
-    g = _bidir(("v", "pa", 1000.0), ("v", "pb", 100.0))
+    g = bidir(("v", "pa", 1000.0), ("v", "pb", 100.0))
     result = _solve(
         g,
         [_p("A", "pa"), _p("B", "pb")],
@@ -296,7 +293,7 @@ def test_drive_to_pickup_counts_in_the_tie_break():
 def test_hospital_leg_counts_in_the_tie_break():
     # Mirror image: drives equal, pickup->hospital leg differs (B's hospital
     # is far) -> A wins. Both legs of the trip make up the tie-break time.
-    g = _bidir(("v", "pa", 100.0), ("v", "pb", 100.0))
+    g = bidir(("v", "pa", 100.0), ("v", "pb", 100.0))
     result = _solve(
         g,
         [_p("A", "pa"), _p("B", "pb")],
@@ -311,7 +308,7 @@ def test_tiebreak_flag_leaves_equal_value_solutions_to_stage_one():
     # use_time_tiebreak=False skips stage 2: the stage-1 optimum (5 people)
     # still holds, but *which* value-tied pickup gets served is arbitrary —
     # the drive distance is not in the objective (D2), only in the tie-break.
-    g = _bidir(("v", "pa", 1000.0), ("v", "pb", 100.0))
+    g = bidir(("v", "pa", 1000.0), ("v", "pb", 100.0))
     result = _solve(
         g,
         [_p("A", "pa"), _p("B", "pb")],
@@ -327,8 +324,8 @@ def test_tiebreak_flag_leaves_equal_value_solutions_to_stage_one():
 
 def test_est_travel_min_covers_drive_plus_hospital_leg():
     # 1000 m drive + 500 m to hospital at 30 km/h = 1.5 km / 30 km/h = 3 min.
-    # (Ch4 writes this to assignments.csv; which legs count there is D-open.)
-    g = _bidir(("v", "pa", 1000.0))
+    # (assignments.csv reports this full-trip time, D10.)
+    g = bidir(("v", "pa", 1000.0))
     result = _solve(g, [_p("A", "pa")], [_t("A", "pa", dist=500.0)], [_d("A", 5)],
                     [_v("v1", "v", 40)])
     [a] = result.assignments
@@ -342,13 +339,13 @@ def test_est_travel_min_covers_drive_plus_hospital_leg():
 
 
 def test_rejects_mismatched_pickup_ids():
-    g = _bidir(("v", "pa", 100.0))
+    g = bidir(("v", "pa", 100.0))
     with pytest.raises(SchemaError, match="travels"):
         _solve(g, [_p("A", "pa")], [_t("B", "pa")], [_d("A", 1)], [_v("v1", "v", 1)])
 
 
 def test_rejects_duplicate_ids():
-    g = _bidir(("v", "pa", 100.0))
+    g = bidir(("v", "pa", 100.0))
     with pytest.raises(SchemaError, match="vehicle_id"):
         _solve(g, [_p("A", "pa")], [_t("A", "pa")], [_d("A", 1)],
                [_v("v1", "v", 1), _v("v1", "v", 1)])
@@ -358,7 +355,7 @@ def test_rejects_duplicate_ids():
 
 
 def test_rejects_nodes_missing_from_the_graph():
-    g = _bidir(("v", "pa", 100.0))
+    g = bidir(("v", "pa", 100.0))
     with pytest.raises(SchemaError, match="v1"):
         _solve(g, [_p("A", "pa")], [_t("A", "pa")], [_d("A", 1)], [_v("v1", "ghost", 1)])
     with pytest.raises(SchemaError, match="A"):
@@ -366,7 +363,7 @@ def test_rejects_nodes_missing_from_the_graph():
 
 
 def test_rejects_bad_config_values():
-    g = _bidir(("v", "pa", 100.0))
+    g = bidir(("v", "pa", 100.0))
     args = (g, [_p("A", "pa")], [_t("A", "pa")], [_d("A", 1)], [_v("v1", "v", 1)])
     with pytest.raises(ValueError, match="time_limit_s"):
         solve_allocation(*args, SolverConfig(time_limit_s=0))
@@ -376,7 +373,7 @@ def test_rejects_bad_config_values():
 
 
 def test_result_types_and_ordering():
-    g = _bidir(("s1", "pa", 100.0), ("s2", "pb", 100.0))
+    g = bidir(("s1", "pa", 100.0), ("s2", "pb", 100.0))
     result = _solve(
         g,
         [_p("B", "pb"), _p("A", "pa")],  # deliberately shuffled input
@@ -403,20 +400,16 @@ def test_package_root_exports_solver_api():
         assert hasattr(va, name), f"vehicle_allocation.{name} not exported"
 
 
-# --- real Musi-corridor graph (KNOWN_ISSUES #10/#11) -------------------------------
+# --- real Hyderabad (Sindh) graph ------------------------------------------------
 
 
-@pytest.mark.skipif(
-    not (REAL_DIR / "musi_corridor.graphml").exists(),
-    reason="Musi-corridor graph is gitignored; pull with scripts/pull_osm.py (KNOWN_ISSUES #10)",
-)
-def test_real_musi_corridor_solves_end_to_end():
-    # Scale + disconnected components: 38 weakly-connected components mean
-    # real forbidden pairs (vehicle can't reach the pickup), and OSM string
-    # attributes must survive the whole drive-time computation.
-    graph = load_graph(REAL_DIR / "musi_corridor.graphml")
-    stripped = strip_closed_roads(graph, [])
-    hospitals = load_hospitals(REAL_DIR / "hospitals.csv", graph)
+@requires_real_graph
+def test_real_graph_solves_end_to_end(real_graph, real_hospitals):
+    # Scale + disconnected components: real forbidden pairs (vehicle can't
+    # reach the pickup), and OSM string attributes must survive the whole
+    # drive-time computation.
+    stripped = strip_closed_roads(real_graph, [])
+    hospitals = real_hospitals
 
     step = max(1, len(stripped) // 5)
     sample = sorted(stripped.nodes)[::step][:5]
@@ -441,3 +434,27 @@ def test_real_musi_corridor_solves_end_to_end():
     for pid, count in served.items():
         assert count <= demand_by[pid]
         assert not any(t.pickup_id == pid and t.hospital_id is None for t in travels)
+
+
+@requires_real_graph
+def test_real_graph_30_pickups_20_vehicles_is_solved_to_optimality(real_graph, real_hospitals):
+    """D11 guard: with demand far above fleet capacity, every vehicle that can
+    reach a pickup must be used, and the plan must be proven optimal."""
+    import random
+
+    stripped = strip_closed_roads(real_graph, [])
+    core = sorted(max(nx.strongly_connected_components(stripped), key=len))
+    rnd = random.Random(1)
+    pickup_nodes = rnd.sample(core, 30)
+    pickups = [_p(f"rp{i}", n) for i, n in enumerate(pickup_nodes)]
+    travels = best_hospitals(stripped, pickups, real_hospitals)
+    demand = [_d(f"rp{i}", 60, vulnerable=rnd.randint(0, 5), weight=rnd.choice([1.0, 2.0]))
+              for i in range(30)]
+    vehicles = [_v(f"rv{i}", n, rnd.choice([4, 10, 40])) for i, n in enumerate(rnd.sample(core, 20))]
+
+    result = solve_allocation(stripped, pickups, travels, demand, vehicles)
+
+    assert any(t.hospital_id for t in travels)
+    assert result.optimal
+    assert result.vehicles_used == 20
+    assert result.served == sum(v.capacity for v in vehicles)

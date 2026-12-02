@@ -24,7 +24,6 @@ from vehicle_allocation.solver import (
 from vehicle_allocation.travel import (
     PickupTravel,
     best_hospitals,
-    path_distance,
     strip_closed_roads,
     travel_min,
 )
@@ -48,7 +47,6 @@ __all__ = [
     "load_reachability",
     "load_scenario",
     "load_vehicles",
-    "path_distance",
     "run_allocation",
     "solve_allocation",
     "strip_closed_roads",

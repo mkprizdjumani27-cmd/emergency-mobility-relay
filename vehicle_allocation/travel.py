@@ -1,16 +1,16 @@
-"""Travel-time layer (Chunk 2): closed-road stripping + best hospital per pickup.
+"""Travel-time layer: closed-road stripping + best hospital per pickup.
 
 Implements PRD §2.1: for each pickup, compute travel time to every reachable
 hospital on the scenario graph (NetworkX), pick the nearest by time, and mark
 the pickup ``no_route`` when none is reachable.
 
-Design notes (settled with the lead, 2026-11-27):
+Design notes:
 
 * **Strip, don't mutate.** :func:`strip_closed_roads` returns a *copy* with
   every closed road removed in **both** directions — all parallel arcs on
   multigraphs (the real OSM graph is a MultiDiGraph; the toy is a DiGraph and
   would hide a one-arc-only removal). Pass an empty list for the baseline run:
-  Ch7 needs the same raw graph with and without closures.
+  the comparison report needs the same raw graph with and without closures.
 * **Metres, not minutes, at this layer.** A vehicle's speed is uniform across
   the graph, so time = length / speed scales every route of one vehicle
   equally: the nearest hospital *by time* is the nearest *by metres* for every
@@ -21,7 +21,7 @@ Design notes (settled with the lead, 2026-11-27):
   leaves unparseable ``length`` values alone so this layer can surface them
   against the offending edge (``SchemaError``) instead of failing somewhere
   inside Dijkstra. Validation runs on the *input* graph, before any removal,
-  so baseline and flood modes surface identical data problems — Ch7 diffs the
+  so baseline and flood modes surface identical data problems — the report diffs the
   two modes on the same inputs, so one mode crashing while the other passes
   would break the comparison.
 * **Ties** on equal distance break by ``hospital_id`` so results never depend
@@ -42,7 +42,6 @@ from vehicle_allocation.models import ClosedRoad, DataLabel, Hospital, Pickup
 __all__ = [
     "PickupTravel",
     "best_hospitals",
-    "path_distance",
     "strip_closed_roads",
     "travel_min",
 ]
@@ -71,7 +70,7 @@ class PickupTravel:
     """PRD §2.1 travel-time result for one pickup.
 
     ``hospital_id`` / ``distance_m`` / ``path`` are ``None`` together when no
-    hospital is reachable — the ``no_route`` marker (PRD §4; Ch4 turns it into
+    hospital is reachable — the ``no_route`` marker (PRD §4; ``run_allocation`` turns it into
     an ``unserved.csv`` row). ``reachable`` keeps *every* reachable hospital's
     distance in metres (PRD §2.1) for cross-checks and reporting.
     ``data_label`` is the pickup's label so provenance survives (PRD §4).
@@ -204,18 +203,3 @@ def travel_min(distance_m: float, speed_kmh: float) -> float:
         raise SchemaError(f"travel_min: speed_kmh must be > 0 (got {speed_kmh!r})")
     return distance_m / 1000.0 / speed_kmh * 60.0
 
-
-def path_distance(graph: nx.Graph, u: str, v: str) -> float | None:
-    """Shortest ``u`` -> ``v`` distance in metres, or ``None`` if unreachable.
-
-    Generic from->to seam on the stripped graph — Ch3 uses it for D2's
-    drive-to-pickup tie-break (``vehicle.start_node`` -> ``pickup.node``).
-    Unknown nodes raise rather than silently reading as unreachable.
-    """
-    who = f"path_distance({u!r} -> {v!r})"
-    _require_node(graph, u, who=who)
-    _require_node(graph, v, who=who)
-    try:
-        return float(nx.shortest_path_length(graph, u, v, weight="length"))
-    except nx.NetworkXNoPath:
-        return None

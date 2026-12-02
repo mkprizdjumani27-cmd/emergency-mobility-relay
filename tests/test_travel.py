@@ -3,20 +3,18 @@
 Covers PRD §2.1 end to end on the toy graph: strip both directions of every
 closed road (multigraph-safe, never mutating the input), one Dijkstra per
 pickup, nearest hospital by time (= metres, speed-invariant), ``no_route`` for
-unreachable pickups, ``travel_min`` unit conversion, the ``path_distance``
-seam reserved for Ch3's D2 drive-to-pickup tie-break, edge-length surfacing
+unreachable pickups, ``travel_min`` unit conversion, edge-length surfacing
 (KNOWN_ISSUES #9), and a test-only cross-check against Muhammad's
-``reachability_results.csv`` (lead decision 2026-11-27: allocator stays
-authoritative; runtime check deferred to Ch6).
+``reachability_results.csv`` (the allocator stays authoritative).
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import networkx as nx
 import pytest
 
+from support import requires_real_graph, TOY
 from vehicle_allocation.loaders import (
     SchemaError,
     load_closed_roads,
@@ -29,15 +27,10 @@ from vehicle_allocation.models import ClosedRoad, Hospital, Pickup
 from vehicle_allocation.travel import (
     PickupTravel,
     best_hospitals,
-    path_distance,
     strip_closed_roads,
     travel_min,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
-TOY = ROOT / "data" / "toy"
-REAL_DIR = ROOT / "data" / "musi_corridor"
-REAL_GRAPH = REAL_DIR / "musi_corridor.graphml"
 
 
 @pytest.fixture(scope="module")
@@ -266,7 +259,7 @@ def test_computed_reachability_matches_muhammads_file(baseline, pickups, hospita
     assert computed == expected  # baseline pairs agree with the known-good toy file
 
 
-# --- travel_min + path_distance (Ch3's D2 seam) ----------------------------
+# --- travel_min ---------------------------------------------------------------
 
 
 def test_travel_min_converts_metres_and_speed_to_minutes():
@@ -279,45 +272,27 @@ def test_travel_min_converts_metres_and_speed_to_minutes():
         travel_min(1000, 0)  # public seam: guard the schema's float > 0 rule
 
 
-def test_path_distance_measures_drive_to_pickup(baseline, flood):
-    assert path_distance(baseline, "n1", "n5") == pytest.approx(2200)  # n1-n2-n5 or n1-n4-n5
-    assert path_distance(baseline, "n1", "n9") == pytest.approx(2300)  # n1-n2-n9
-    assert path_distance(baseline, "n1", "n1") == 0.0  # already there
-    assert path_distance(flood, "n1", "n9") is None  # spur cut -> unreachable
-
-
-def test_path_distance_rejects_unknown_nodes(baseline):
-    with pytest.raises(SchemaError, match="zzz"):
-        path_distance(baseline, "zzz", "n1")
-    with pytest.raises(SchemaError, match="zzz"):
-        path_distance(baseline, "n1", "zzz")
-
-
 # --- package exports --------------------------------------------------------
 
 
 def test_package_root_exports_travel_api():
     import vehicle_allocation as va
 
-    for name in ("PickupTravel", "best_hospitals", "path_distance", "strip_closed_roads", "travel_min"):
+    for name in ("PickupTravel", "best_hospitals", "strip_closed_roads", "travel_min"):
         assert hasattr(va, name), f"vehicle_allocation.{name} not exported"
 
 
-# --- real Musi-corridor graph (KNOWN_ISSUES #10/#11) ------------------------
+# --- real Hyderabad (Sindh) graph ---------------------------------------------
 
 
-@pytest.mark.skipif(
-    not REAL_GRAPH.exists(),
-    reason="Musi-corridor graph is gitignored; pull with scripts/pull_osm.py (KNOWN_ISSUES #10)",
-)
-def test_real_musi_corridor_runs_end_to_end():
+@requires_real_graph
+def test_real_graph_runs_end_to_end(real_graph, real_hospitals):
     # Exercises everything the toy cannot: MultiDiGraph parallel arcs, OSM
-    # string-typed lengths (#9), 38 weakly-connected components (#11), 128
-    # hospitals. strip() also validates all ~47k edge lengths here.
-    graph = load_graph(REAL_GRAPH)
-    assert graph.is_multigraph()
-    stripped = strip_closed_roads(graph, [])
-    hospitals = load_hospitals(REAL_DIR / "hospitals.csv", graph)
+    # string-typed lengths (#9), disconnected components (#11), many
+    # hospitals. strip() also validates every edge length here.
+    assert real_graph.is_multigraph()
+    stripped = strip_closed_roads(real_graph, [])
+    hospitals = real_hospitals
 
     step = max(1, len(stripped) // 5)
     sample_nodes = sorted(stripped.nodes)[::step][:5]

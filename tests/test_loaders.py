@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support import TOY
 from vehicle_allocation.loaders import (
     SchemaError,
     load_closed_roads,
@@ -24,7 +25,6 @@ from vehicle_allocation.loaders import (
     load_vehicles,
 )
 
-TOY = Path(__file__).resolve().parents[1] / "data" / "toy"
 VALID_LABELS = {"source_derived", "manual", "simulated"}
 
 # Reused by the vehicles validation tests below.
@@ -50,8 +50,8 @@ def test_load_graph_shape(graph):
     assert graph.number_of_nodes() == 11
     assert graph.number_of_edges() == 26  # 13 two-way roads -> 26 arcs
     assert set(graph.nodes) >= {"n1", "n5", "n7", "n9", "n10"}
-    assert graph.nodes["n5"]["x"] == pytest.approx(78.41)
-    assert graph.nodes["n5"]["y"] == pytest.approx(17.31)
+    assert graph.nodes["n5"]["x"] == pytest.approx(68.37)
+    assert graph.nodes["n5"]["y"] == pytest.approx(25.40)
 
 
 def test_load_graph_normalizes_string_typed_attributes(tmp_path):
@@ -100,10 +100,10 @@ def test_load_vehicles_roundtrip(graph):
 def test_vehicle_latlon_resolves_to_nearest_node(graph):
     vehicles = load_vehicles(TOY / "vehicles.csv", graph)
     v4 = next(v for v in vehicles if v.vehicle_id == "v4")
-    # "17.301,78.419" is nearest to n3 (78.42, 17.30)
+    # "25.391,68.379" is nearest to n3 (68.38, 25.39)
     assert v4.start_node == "n3"
-    assert v4.start_lat == pytest.approx(17.301)
-    assert v4.start_lon == pytest.approx(78.419)
+    assert v4.start_lat == pytest.approx(25.391)
+    assert v4.start_lon == pytest.approx(68.379)
 
 
 def test_load_pickups(graph):
@@ -282,7 +282,7 @@ def test_pickup_with_both_node_and_latlon_rejected(graph, tmp_path):
     csv = _write(
         tmp_path,
         "pickups.csv",
-        "pickup_id,node,lat,lon,data_label\np1,n5,17.31,78.41,simulated\n",
+        "pickup_id,node,lat,lon,data_label\np1,n5,25.40,68.37,simulated\n",
     )
     with pytest.raises(SchemaError, match="not both"):
         load_pickups(csv, graph)
@@ -308,24 +308,24 @@ def test_closed_road_between_nonadjacent_nodes_rejected(graph, tmp_path):
 
 
 def test_pickup_latlon_resolves_to_nearest_node(graph, tmp_path):
-    # nearest to (lon=78.409, lat=17.311) is n5 (78.41, 17.31)
-    csv = _write(tmp_path, "pickups.csv", "pickup_id,lat,lon,data_label\npx,17.311,78.409,simulated\n")
+    # nearest to (lon=68.369, lat=25.401) is n5 (68.37, 25.40)
+    csv = _write(tmp_path, "pickups.csv", "pickup_id,lat,lon,data_label\npx,25.401,68.369,simulated\n")
     [p] = load_pickups(csv, graph)
     assert p.node == "n5"
-    assert p.lat == pytest.approx(17.311)
-    assert p.lon == pytest.approx(78.409)
+    assert p.lat == pytest.approx(25.401)
+    assert p.lon == pytest.approx(68.369)
 
 
 def test_vehicle_latlon_tolerates_spaces(graph, tmp_path):
     csv = _write(
         tmp_path,
         "vehicles.csv",
-        VEHICLES_HEADER + 'v9,boat,5,"17.301, 78.419",25.0,simulated\n',
+        VEHICLES_HEADER + 'v9,boat,5,"25.391, 68.379",25.0,simulated\n',
     )
     [v] = load_vehicles(csv, graph)
     assert v.start_node == "n3"
-    assert v.start_lat == pytest.approx(17.301)
-    assert v.start_lon == pytest.approx(78.419)
+    assert v.start_lat == pytest.approx(25.391)
+    assert v.start_lon == pytest.approx(68.379)
 
 
 # --- referential integrity -------------------------------------------------
@@ -338,3 +338,60 @@ def test_scenario_rejects_demand_for_unknown_pickup(tmp_path):
         f.write("p999,5,0,1.0,simulated\n")
     with pytest.raises(SchemaError, match="p999"):
         load_scenario(dest)
+
+
+# --- ids, snapping, optional files ------------------------------------------
+
+
+def test_numeric_looking_ids_keep_leading_zeros(tmp_path):
+    csv = _write(tmp_path, "demand_points.csv", "pickup_id,demand_count,data_label\n001,3,manual\n")
+    assert load_demand(csv)[0].pickup_id == "001"
+
+
+def test_integer_column_accepts_a_whole_float(tmp_path):
+    csv = _write(tmp_path, "demand_points.csv", "pickup_id,demand_count,data_label\np1,3.0,manual\n")
+    assert load_demand(csv)[0].demand_count == 3
+
+
+def test_literal_na_string_is_an_id_not_a_missing_cell(tmp_path):
+    csv = _write(tmp_path, "demand_points.csv", "pickup_id,demand_count,data_label\nNA,3,manual\n")
+    assert load_demand(csv)[0].pickup_id == "NA"
+
+
+def test_swapped_lat_lon_is_rejected_not_snapped(graph, tmp_path):
+    csv = _write(tmp_path, "vehicles.csv", VEHICLES_HEADER + 'v9,boat,5,"68.379,25.391",25.0,simulated\n')
+    with pytest.raises(SchemaError, match="m from the nearest"):
+        load_vehicles(csv, graph)
+
+
+def test_pickup_far_outside_the_graph_is_rejected(graph, tmp_path):
+    csv = _write(tmp_path, "pickups.csv", "pickup_id,lat,lon,data_label\npx,25.50,68.37,simulated\n")
+    with pytest.raises(SchemaError, match="limit 500 m"):
+        load_pickups(csv, graph)
+
+
+def test_scenario_without_optional_files_loads_as_baseline(tmp_path):
+    dest = tmp_path / "toy"
+    shutil.copytree(TOY, dest)
+    (dest / "closed_roads.csv").unlink()
+    (dest / "reachability_results.csv").unlink()
+    scenario = load_scenario(dest)
+    assert scenario.closed_roads == []
+    assert scenario.reachability == []
+
+
+def test_scenario_rejects_more_than_one_graph(tmp_path):
+    dest = tmp_path / "toy"
+    shutil.copytree(TOY, dest)
+    shutil.copy(dest / "toy_town.graphml", dest / "another.graphml")
+    with pytest.raises(SchemaError, match="exactly one"):
+        load_scenario(dest)
+
+
+def test_non_finite_numbers_are_rejected(tmp_path):
+    csv = _write(
+        tmp_path, "demand_points.csv",
+        "pickup_id,demand_count,data_label,priority_weight\np1,3,manual,inf\n",
+    )
+    with pytest.raises(SchemaError, match="finite"):
+        load_demand(csv)

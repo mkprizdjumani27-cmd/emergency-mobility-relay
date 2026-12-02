@@ -1,4 +1,4 @@
-"""The one-call entrypoint (Chunk 4, PRD §3): scenario -> result dict.
+"""The one-call entrypoint (PRD §3): scenario -> result dict.
 
 :func:`run_allocation` is the single call the app integrator needs: it takes
 one loaded :class:`~vehicle_allocation.models.Scenario` (whose ``graph`` is
@@ -6,26 +6,25 @@ the **raw** road graph) and returns ``{assignments, routes, unserved,
 summary}``. :func:`vehicle_allocation.outputs.write_outputs` turns that dict
 into the PRD §3 files — orchestration here, serialization there.
 
-Design notes (session 2026-11-28 rulings):
+Design notes:
 
 * **Scenario in, dict out.** The caller never pre-strips: closures are
-  removed *inside* on a working copy (Ch2's contract), so the same
-  :class:`Scenario` object serves both runs — baseline is
-  ``replace(scenario, closed_roads=[])``, flood is the loaded scenario
-  (Ch7's baseline-vs-flood seam). This also fixes Ch0's stale docstring that
-  claimed the caller passes an already-stripped graph (KNOWN_ISSUES #12).
+  removed *inside* on a working copy, so the same :class:`Scenario` object
+  serves both runs — baseline is ``replace(scenario, closed_roads=[])``,
+  flood is the loaded scenario.
 * **``reason`` enum** (``unserved.csv``, PRD §2.4) is decided here — the
-  solver reports counts only (KNOWN_ISSUES #15):
+  solver reports counts only (D9):
 
-  * ``no_route`` — Ch2's None-triple: no hospital reachable. Always wins;
+  * ``no_route`` — ``best_hospitals``' None-triple: no hospital reachable. Always wins;
     such a pickup can never be assigned.
   * ``capacity_exhausted`` — the pickup received ≥1 vehicle but demand
     still exceeded the seats it got.
   * ``insufficient_fleet`` — the pickup received no vehicle at all (the
     fleet's scarcity showed up elsewhere).
 
-  A per-pickup, local rule (ruling 2026-11-28).
-* **``data_label``** everywhere follows D4 (resolved 2026-11-28): the
+  A per-pickup, local rule. A pickup that no vehicle can physically reach
+  (different road component) also lands in ``insufficient_fleet``.
+* **``data_label``** everywhere follows D4: the
   **demand row's** label — assignments, routes and unserved rows carry the
   same provenance rule, so outputs answer PRD §4's label-propagation
   criterion consistently.
@@ -62,12 +61,11 @@ class UnservedRow:
 
 def _unserved_rows(solve: SolveResult, travels: list[PickupTravel]) -> list[UnservedRow]:
     """Attach the reason enum to the solver's per-pickup counts."""
-    travel_by_id = {t.pickup_id: t for t in travels}
+    no_route = {t.pickup_id for t in travels if t.hospital_id is None}
     assigned = {a.pickup_id for a in solve.assignments}
     rows: list[UnservedRow] = []
     for u in solve.unserved:
-        travel = travel_by_id.get(u.pickup_id)
-        if travel is None or travel.hospital_id is None:
+        if u.pickup_id in no_route:
             reason: Reason = "no_route"
         elif u.pickup_id in assigned:
             reason = "capacity_exhausted"

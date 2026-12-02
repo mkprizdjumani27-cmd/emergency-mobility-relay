@@ -1,23 +1,21 @@
-"""CP-SAT allocator (Chunk 3): one trip per vehicle, weighted people served.
+"""CP-SAT allocator: one trip per vehicle, weighted people served.
 
 Implements PRD §2.2 — "maximize people served (weighted by priority), with a
 small tie-breaker that minimizes travel time" — and PRD §5's optional
-priority columns, as a pure seam between Chunk 2's travel layer and Chunk 4's
-output layer.
+priority columns, between the travel layer and the output layer.
 
 Design decisions:
 
 * **Two-phase lexicographic solve, never an epsilon blend.** Phase 1
   maximizes weighted people served; phase 2 re-solves with that optimum
   pinned and minimises total trip time. A blend could trade one weighted
-  person for minutes; "tie-breaker" (PRD §2.2) means a person always wins —
-  this reading is the build-to-assumption, not a lead ruling. Time budgets:
+  person for minutes; "tie-breaker" (PRD §2.2) means a person always wins
+  (D7). Time budgets:
   phase 1 gets at most 70% of ``time_limit_s``, phase 2 the remainder
   (carrying phase 1's unused time forward), so the tie-break always has a
   real budget instead of whatever phase 1 happened to leave behind.
-  ``time_limit_s`` therefore bounds the *whole* solve (lead 2026-11-27:
-  default 12 s, middle of the proposed 10-15 s).
-* **Vulnerable seats count double** (lead 2026-11-27). Value of one
+  ``time_limit_s`` therefore bounds the *whole* solve (D6: default 12 s).
+* **Vulnerable seats count double** (D5). Value of one
   passenger = pickup's ``priority_weight``; each *vulnerable* passenger earns
   one extra ``priority_weight`` (``vulnerable_bonus``, default 1.0 ->
   counts 2x) and is counted first when a pickup is only partially served
@@ -30,31 +28,28 @@ Design decisions:
   tie-break only** — not feasibility, not the objective's main term. The one
   exception is physical: a vehicle that cannot *reach* the pickup at all
   (disconnected component) forms a forbidden pair.
-* **``no_route`` pickups are excluded before the model** (Ch2's None-triple;
+* **``no_route`` pickups are excluded before the model** (``best_hospitals``' None-triple;
   PRD §4: never assigned) and surface only as unserved rows.
-* **Drive distances: one Dijkstra per vehicle**, not ``path_distance`` per
-  (vehicle x pickup) pair — on the real graph that is V runs instead of
-  V x M (KNOWN_ISSUES #14 forbids a pickup x vehicle *hospital*-time matrix;
-  the drive leg is per-pair by nature, so it is computed from one
-  single-source run per vehicle).
+* **Drive distances: one Dijkstra per vehicle**, not one shortest-path call
+  per (vehicle x pickup) pair — on the real graph that is V runs instead of
+  V x M.
 * **Preconditions:** ``graph`` is the scenario graph with closed roads
   *already stripped* — the same graph ``best_hospitals`` ran on — with edge
   ``length``s validated (call :func:`vehicle_allocation.travel.strip_closed_roads`).
-  Inputs are re-checked here (duplicate ids, unknown nodes, ranges) the same
-  way ``travel.py`` guards its seam: the loaders already enforce the
-  SCHEMAS.md contract, but a seam must fail loudly rather than mis-solve.
-* **Determinism:** inputs are indexed by id, CP-SAT runs seeded with a
-  single worker, and outputs are sorted, so the same scenario solves to the
-  same result. Equal optima that tie on *both* terms are still arbitrary;
-  a time-boxed real-world run that fails to finish the proof can also vary
-  run to run (``optimal=False`` flags it).
-* **``Assignment.data_label``** is the **demand** row's label (D4's proposed
-  default: the carried passengers are the row's subject). D4 pending.
+  Cross-file contracts (duplicate ids, id-set mismatch, unknown nodes) are
+  re-checked here; value ranges (capacity, speed, demand, weight) are the
+  loaders' job and are not repeated.
+* **Search (D11):** CP-SAT runs with 8 workers. Phase 1 starts from a greedy
+  hint (each vehicle to its nearest pickup that still has demand); phase 2
+  is hinted with phase 1's solution. Single-worker search stalled far from
+  optimal on real-graph instances (30 pickups x 20 vehicles left a reachable
+  vehicle idle), so plan quality wins over bit-for-bit reproducibility.
+  When the optimum is proven (``optimal=True``) the objective values are
+  always the same; which of several equal-valued plans is returned, and any
+  time-boxed ``optimal=False`` run, can vary.
+* **``Assignment.data_label``** is the **demand** row's label (D4).
 * **``est_travel_min``** = drive + pickup->hospital leg at the vehicle's
-  speed — exactly the tie-break time. Which legs ``assignments.csv`` should
-  report is a Ch4/output question (logged in KNOWN_ISSUES).
-* ``run_allocation``'s wiring, route generation and the ``reason`` enum stay
-  in Chunk 4 — this module returns raw assignments + unserved counts only.
+  speed — exactly the tie-break time (D10).
 """
 
 from __future__ import annotations
@@ -83,6 +78,8 @@ _WEIGHT_SCALE = 1000
 _VALUE_SCALE = _WEIGHT_SCALE * 1000
 #: minutes -> centi-minutes for the integer time tie-break term.
 _TIME_SCALE = 100
+#: CP-SAT parallel workers (D11).
+_NUM_WORKERS = 8
 
 
 @dataclass(frozen=True)
@@ -95,16 +92,15 @@ class SolverConfig:
     regardless of these flags. The flags are orthogonal knobs on top —
     ``use_priority_weight=False`` ignores the weight column (every pickup
     counts 1.0) while still honouring the vulnerable bonus, and vice versa.
-    ``use_time_tiebreak=False`` drops stage 2 (kept because Ch0's
-    ``run_allocation`` contract names a tie-breaker config knob; PRD §2.2
-    mandates the tie-break, so the default is on).
+    ``use_time_tiebreak=False`` drops stage 2 (PRD §2.2 mandates
+    the tie-break, so the default is on).
     """
 
     use_priority_weight: bool = True
     use_vulnerable_bonus: bool = True
     vulnerable_bonus: float = 1.0
     use_time_tiebreak: bool = True
-    #: Total CP-SAT budget in seconds for both solve phases (lead, 2026-11-27).
+    #: Total CP-SAT budget in seconds for both solve phases (D6).
     time_limit_s: float = 12.0
 
 
@@ -124,12 +120,12 @@ class Assignment:
     drive_distance_m: float
     hospital_distance_m: float
     est_travel_min: float
-    data_label: DataLabel  # the demand row's label (D4 default)
+    data_label: DataLabel  # the demand row's label (D4)
 
 
 @dataclass(frozen=True)
 class UnservedCount:
-    """Leftover demand per pickup. ``reason`` is Chunk 4's ``unserved.csv`` enum."""
+    """Leftover demand per pickup. ``reason`` is added by ``run_allocation`` (D9)."""
 
     pickup_id: str
     unserved_count: int
@@ -203,11 +199,11 @@ def _value_units(
 
 
 def _new_solver(budget_s: float) -> cp_model.CpSolver:
-    """Seeded single-worker solver — determinism rationale lives in the module docstring."""
+    """Seeded multi-worker solver (D11, see module docstring)."""
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = budget_s
     solver.parameters.random_seed = 0
-    solver.parameters.num_search_workers = 1
+    solver.parameters.num_workers = _NUM_WORKERS
     return solver
 
 
@@ -234,23 +230,6 @@ def _check_inputs(pickups, travels, demand, vehicles, graph) -> tuple[dict, dict
     for v in vehicles:
         if v.start_node not in graph:
             raise SchemaError(f"vehicle {v.vehicle_id!r}: node {v.start_node!r} is not in the graph")
-        if v.capacity < 1:
-            raise SchemaError(f"vehicle {v.vehicle_id!r}: capacity must be >= 1 (got {v.capacity!r})")
-        if not v.speed_kmh > 0:
-            raise SchemaError(f"vehicle {v.vehicle_id!r}: speed_kmh must be > 0 (got {v.speed_kmh!r})")
-    for d in demand:
-        if d.demand_count < 0:
-            raise SchemaError(
-                f"demand_points.csv: {d.pickup_id!r}: demand_count must be >= 0 (got {d.demand_count!r})"
-            )
-        if d.vulnerable_count < 0:
-            raise SchemaError(
-                f"demand_points.csv: {d.pickup_id!r}: vulnerable_count must be >= 0 (got {d.vulnerable_count!r})"
-            )
-        if not d.priority_weight > 0:
-            raise SchemaError(
-                f"demand_points.csv: {d.pickup_id!r}: priority_weight must be > 0 (got {d.priority_weight!r})"
-            )
     return pickup_by_id, travel_by_id, demand_by_id
 
 
@@ -271,6 +250,25 @@ def _build_pairs(graph, vehicles, pickups_by_pid, travel_by_id, eligible: dict[s
             minutes = travel_min(float(drive_m) + travel.distance_m, veh.speed_kmh)
             pairs.append(_Pair(vi=vi, pid=pid, drive_m=float(drive_m), minutes=minutes))
     return pairs
+
+
+def _greedy_hint(pairs: list[_Pair], vehicles: list[Vehicle], eligible: dict[str, Demand]) -> dict[int, int]:
+    """Warm start: each vehicle (in input order) takes its nearest pickup with
+    demand left, carrying as many as fit. Returns ``{pair index: passengers}``."""
+    left = {pid: d.demand_count for pid, d in eligible.items()}
+    by_vehicle: dict[int, list[int]] = {}
+    for i, pr in enumerate(pairs):
+        by_vehicle.setdefault(pr.vi, []).append(i)
+    hint: dict[int, int] = {}
+    for vi, idxs in sorted(by_vehicle.items()):
+        for i in sorted(idxs, key=lambda i: (pairs[i].drive_m, pairs[i].pid)):
+            pid = pairs[i].pid
+            if left[pid] > 0:
+                take = min(vehicles[vi].capacity, left[pid])
+                left[pid] -= take
+                hint[i] = take
+                break
+    return hint
 
 
 def _read_carry(solver: cp_model.CpSolver, carry: dict[int, cp_model.IntVar]) -> dict[int, int]:
@@ -302,11 +300,12 @@ def solve_allocation(
     Returns:
         :class:`SolveResult` — assignments (sorted by ``vehicle_id``),
         unserved counts for every pickup left short (sorted by ``pickup_id``,
-        no ``reason`` yet: that is Chunk 4's enum), and totals.
+        no ``reason`` yet: ``run_allocation`` adds it), and totals.
 
     Raises:
-        SchemaError: duplicate ids, id-set mismatch, unknown node, or an
-            input value outside the SCHEMAS.md contract.
+        SchemaError: duplicate ids, id-set mismatch, or unknown node.
+            Value ranges (capacity, speed, demand, weight) are not re-checked:
+            build inputs with the loaders, which enforce SCHEMAS.md.
         ValueError: invalid :class:`SolverConfig`.
         RuntimeError: CP-SAT found no solution within ``time_limit_s``.
     """
@@ -321,7 +320,7 @@ def solve_allocation(
         pickups, travels, demand, vehicles, graph
     )
 
-    # Eligible = reachable hospital (Ch2's marker otherwise) AND someone to move.
+    # Eligible = reachable hospital (``no_route`` otherwise) AND someone to move.
     eligible: dict[str, Demand] = {
         pid: d
         for pid, d in demand_by_id.items()
@@ -345,26 +344,41 @@ def solve_allocation(
             model.add(carry[i] >= assign[i])  # an assigned vehicle always carries someone
             model.add(carry[i] <= limit * assign[i])
 
+        by_vehicle: dict[int, list[int]] = {}
+        by_pickup: dict[str, list[int]] = {}
+        for i, pr in enumerate(pairs):
+            by_vehicle.setdefault(pr.vi, []).append(i)
+            by_pickup.setdefault(pr.pid, []).append(i)
+
         # One trip per vehicle (PRD §2.2).
-        for vi in {pr.vi for pr in pairs}:
-            model.add(
-                sum(assign[i] for i, pr in enumerate(pairs) if pr.vi == vi) <= 1
-            )
+        for idxs in by_vehicle.values():
+            model.add(sum(assign[i] for i in idxs) <= 1)
 
         served: dict[str, cp_model.IntVar] = {}
         vulnerable: dict[str, cp_model.IntVar] = {}
-        for pid in sorted({pr.pid for pr in pairs}):
+        for pid in sorted(by_pickup):
             d = eligible[pid]
             served[pid] = model.new_int_var(0, d.demand_count, f"served_{pid}")
             # capacity + remaining-demand caps (PRD §2.2)
-            model.add(
-                served[pid]
-                == sum(carry[i] for i, pr in enumerate(pairs) if pr.pid == pid)
-            )
+            model.add(served[pid] == sum(carry[i] for i in by_pickup[pid]))
             vulnerable[pid] = model.new_int_var(
                 0, min(d.vulnerable_count, d.demand_count), f"vuln_{pid}"
             )
             model.add(vulnerable[pid] <= served[pid])  # counted first, capped
+
+        def add_hints(carry_by_pair: dict[int, int]) -> None:
+            model.clear_hints()
+            per_pickup = {pid: 0 for pid in served}
+            for i, pr in enumerate(pairs):
+                n = carry_by_pair.get(i, 0)
+                model.add_hint(assign[i], 1 if n else 0)
+                model.add_hint(carry[i], n)
+                per_pickup[pr.pid] += n
+            for pid, n in per_pickup.items():
+                model.add_hint(served[pid], n)
+                model.add_hint(vulnerable[pid], min(eligible[pid].vulnerable_count, n))
+
+        add_hints(_greedy_hint(pairs, vehicles, eligible))
 
         # Stage 1 objective: weighted people served (value = w x passengers
         # + one extra w per vulnerable passenger), in _VALUE_SCALE units.
@@ -391,6 +405,10 @@ def solve_allocation(
 
         # Stage 2: pin the stage-1 optimum, minimise total trip time (D2).
         if config.use_time_tiebreak:
+            # phase 1's exact solution is feasible for phase 2
+            model.clear_hints()
+            for var in (*assign.values(), *carry.values(), *served.values(), *vulnerable.values()):
+                model.add_hint(var, solver.value(var))
             model.add(objective == best_units)
             model.clear_objective()
             model.minimize(

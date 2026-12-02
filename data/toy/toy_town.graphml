@@ -5,48 +5,48 @@
   <key id="d0" for="node" attr.name="x" attr.type="double" />
   <graph edgedefault="directed">
     <node id="n1">
-      <data key="d0">78.4</data>
-      <data key="d1">17.3</data>
+      <data key="d0">68.36</data>
+      <data key="d1">25.39</data>
     </node>
     <node id="n2">
-      <data key="d0">78.41</data>
-      <data key="d1">17.3</data>
+      <data key="d0">68.37</data>
+      <data key="d1">25.39</data>
     </node>
     <node id="n3">
-      <data key="d0">78.42</data>
-      <data key="d1">17.3</data>
+      <data key="d0">68.38</data>
+      <data key="d1">25.39</data>
     </node>
     <node id="n4">
-      <data key="d0">78.4</data>
-      <data key="d1">17.31</data>
+      <data key="d0">68.36</data>
+      <data key="d1">25.40</data>
     </node>
     <node id="n5">
-      <data key="d0">78.41</data>
-      <data key="d1">17.31</data>
+      <data key="d0">68.37</data>
+      <data key="d1">25.40</data>
     </node>
     <node id="n6">
-      <data key="d0">78.42</data>
-      <data key="d1">17.31</data>
+      <data key="d0">68.38</data>
+      <data key="d1">25.40</data>
     </node>
     <node id="n7">
-      <data key="d0">78.43</data>
-      <data key="d1">17.305</data>
+      <data key="d0">68.39</data>
+      <data key="d1">25.395</data>
     </node>
     <node id="n8">
-      <data key="d0">78.39</data>
-      <data key="d1">17.305</data>
+      <data key="d0">68.35</data>
+      <data key="d1">25.395</data>
     </node>
     <node id="n9">
-      <data key="d0">78.41</data>
-      <data key="d1">17.29</data>
+      <data key="d0">68.37</data>
+      <data key="d1">25.38</data>
     </node>
     <node id="n10">
-      <data key="d0">78.5</data>
-      <data key="d1">17.4</data>
+      <data key="d0">68.46</data>
+      <data key="d1">25.49</data>
     </node>
     <node id="n11">
-      <data key="d0">78.51</data>
-      <data key="d1">17.4</data>
+      <data key="d0">68.47</data>
+      <data key="d1">25.49</data>
     </node>
     <edge source="n1" target="n2">
       <data key="d2">1100</data>
@@ -64,7 +64,7 @@
       <data key="d2">1100</data>
     </edge>
     <edge source="n2" target="n5">
-      <data key="d2">1100</data>
+      <data key="d2">1000</data>
     </edge>
     <edge source="n2" target="n9">
       <data key="d2">1200</data>
@@ -94,7 +94,7 @@
       <data key="d2">1100</data>
     </edge>
     <edge source="n5" target="n2">
-      <data key="d2">1100</data>
+      <data key="d2">1000</data>
     </edge>
     <edge source="n6" target="n5">
       <data key="d2">1100</data>

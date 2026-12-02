@@ -1,4 +1,4 @@
-"""The output-file layer (Chunk 4, PRD §3): result dict -> CSV / GeoJSON / JSON.
+"""The output-file layer (PRD §3): result dict -> CSV / GeoJSON / JSON.
 
 Separated from :mod:`vehicle_allocation.allocation` so the entrypoint stays
 pure orchestration and this module changes for exactly one reason: file
@@ -6,15 +6,15 @@ format. :func:`write_outputs` performs all IO (mkdir included) and is
 deterministic byte-for-byte for a given result, so tests can diff files
 across runs.
 
-File contract (SCHEMAS.md, amended 2026-11-28):
+File contract (SCHEMAS.md, D10):
 
 * ``assignments.csv`` — PRD §3's exact seven columns; ``est_travel_min`` is
   the **full trip** (vehicle start → pickup → hospital, at the vehicle's
-  speed — the D2 tie-break time; ruling 2026-11-28), written to 2 decimals.
+  speed — the D2 tie-break time), written to 2 decimals.
 * ``unserved.csv`` — PRD §3's three columns **plus ``data_label``** (the
   SCHEMAS "present in every file" convention overrides the PRD's short list;
-  ruling 2026-11-28).
-* ``routes.csv`` / ``routes.geojson`` — both formats (ruling 2026-11-28),
+  D10).
+* ``routes.csv`` / ``routes.geojson`` — both formats,
   coordinate-identical: both use Python's shortest round-trip float
   formatting, so parsing one and printing it yields the other. A degenerate
   one-node route (pickup on the hospital's node) is a ``POINT``/``Point`` —
@@ -34,7 +34,6 @@ import csv
 import json
 from pathlib import Path
 
-from vehicle_allocation.models import Scenario  # noqa: F401  (typing only)
 from vehicle_allocation.routes import Route
 
 __all__ = [
@@ -59,7 +58,7 @@ ASSIGNMENTS_HEADER = [
     "data_label",
 ]
 #: ``unserved.csv``: PRD §3's three columns + ``data_label`` (SCHEMAS
-#: convention; ruling 2026-11-28).
+#: convention; D10).
 UNSERVED_HEADER = ["pickup_id", "unserved_count", "reason", "data_label"]
 ROUTES_HEADER = [
     "vehicle_id",

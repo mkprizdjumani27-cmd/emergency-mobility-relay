@@ -14,16 +14,14 @@ from __future__ import annotations
 
 import csv
 import json
-from pathlib import Path
 
 import pytest
 
+from support import read_rows, TOY
 from vehicle_allocation.allocation import run_allocation
 from vehicle_allocation.loaders import load_scenario
 from vehicle_allocation.outputs import AVOID_NOTE, write_outputs
 
-ROOT = Path(__file__).resolve().parents[1]
-TOY = ROOT / "data" / "toy"
 
 
 @pytest.fixture(scope="module")
@@ -37,9 +35,6 @@ def toy_files(toy_result, tmp_path_factory):
     return write_outputs(toy_result, out), out
 
 
-def _rows(path: Path) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
 
 
 # --- assignments.csv ---------------------------------------------------------
@@ -69,7 +64,7 @@ def test_assignments_csv_has_the_exact_schema_header(toy_files):
 
 def test_assignments_csv_rows_match_the_result(toy_result, toy_files):
     paths, out = toy_files
-    rows = _rows(out / "assignments.csv")
+    rows = read_rows(out / "assignments.csv")
     assert len(rows) == len(toy_result["assignments"]) > 0
     for row, a in zip(rows, toy_result["assignments"]):
         assert row["vehicle_id"] == a.vehicle_id
@@ -88,7 +83,7 @@ def test_unserved_csv_header_and_reason_enum(toy_result, toy_files):
     with (out / "unserved.csv").open(newline="", encoding="utf-8") as fh:
         header = next(csv.reader(fh))
     assert header == ["pickup_id", "unserved_count", "reason", "data_label"]
-    rows = _rows(out / "unserved.csv")
+    rows = read_rows(out / "unserved.csv")
     assert len(rows) == len(toy_result["unserved"])
     for row in rows:
         assert row["reason"] in {"no_route", "insufficient_fleet", "capacity_exhausted"}
@@ -98,12 +93,12 @@ def test_unserved_csv_header_and_reason_enum(toy_result, toy_files):
 def test_file_totals_agree_with_the_summary(toy_result, toy_files):
     paths, out = toy_files
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
-    unserved_rows = _rows(out / "unserved.csv")
+    unserved_rows = read_rows(out / "unserved.csv")
     assert sum(int(r["unserved_count"]) for r in unserved_rows) == summary["unserved"]
-    assert sum(int(r["passengers"]) for r in _rows(out / "assignments.csv")) == summary["served"]
+    assert sum(int(r["passengers"]) for r in read_rows(out / "assignments.csv")) == summary["served"]
     assert summary["total_demand"] == 99
     assert summary["served"] + summary["unserved"] == 99
-    assert summary["vehicles_used"] == len(_rows(out / "assignments.csv"))
+    assert summary["vehicles_used"] == len(read_rows(out / "assignments.csv"))
 
 
 def test_summary_json_has_the_prd_keys(toy_files):
@@ -130,7 +125,7 @@ def test_est_travel_min_is_the_full_trip_at_the_vehicle_speed(toy_result, toy_fi
 
     paths, out = toy_files
     vehicles = {v.vehicle_id: v for v in load_scenario(TOY).vehicles}
-    rows = _rows(out / "assignments.csv")
+    rows = read_rows(out / "assignments.csv")
     for row, a in zip(rows, toy_result["assignments"]):
         # the file reports exactly the solver's value (2-dp formatting)
         assert float(row["est_travel_min"]) == pytest.approx(a.est_travel_min, abs=0.01)
@@ -148,14 +143,14 @@ def test_est_travel_min_is_the_full_trip_at_the_vehicle_speed(toy_result, toy_fi
 
 def test_routes_csv_geometry_and_wording(toy_files):
     paths, out = toy_files
-    rows = _rows(out / "routes.csv")
+    rows = read_rows(out / "routes.csv")
     assert rows, "toy flood run must emit routes"
     for row in rows:
         nodes = row["node_path"].split(" ")
         assert len(nodes) >= 2
         assert row["geometry"].startswith("LINESTRING (")
         wkt = row["geometry"].removeprefix("LINESTRING (").removesuffix(")")
-        assert len(wkt.split(", ")) == len(nodes)  # one coord pair per node
+        assert len(wkt.split(", ")) == len(nodes)  # one pair per node: the toy graph has no edge geometry
         assert float(row["distance_m"]) > 0
         assert row["note"] == AVOID_NOTE == "avoiding roads marked closed"
 
@@ -217,9 +212,9 @@ def test_empty_result_still_writes_all_five_files_with_headers(tmp_path):
         "routes.geojson",
         "summary.json",
     }
-    assert _rows(paths["assignments.csv"]) == []
-    assert _rows(paths["unserved.csv"]) == []
-    assert _rows(paths["routes.csv"]) == []
+    assert read_rows(paths["assignments.csv"]) == []
+    assert read_rows(paths["unserved.csv"]) == []
+    assert read_rows(paths["routes.csv"]) == []
     assert json.loads(paths["routes.geojson"].read_text())["features"] == []
     assert json.loads(paths["summary.json"].read_text())["total_demand"] == 0
 
@@ -241,7 +236,7 @@ def test_outputs_never_claim_routes_are_safe(toy_result, tmp_path):
 def test_routes_csv_and_geojson_coordinates_are_identical(toy_files):
     """Both formats describe the same geometry — parsing one gives the other."""
     paths, out = toy_files
-    rows = _rows(out / "routes.csv")
+    rows = read_rows(out / "routes.csv")
     doc = json.loads((out / "routes.geojson").read_text(encoding="utf-8"))
     for row, feature in zip(rows, doc["features"]):
         assert row["geometry"].startswith("LINESTRING (")
@@ -275,7 +270,7 @@ def test_one_node_route_is_written_as_a_point(tmp_path):
     result = run_allocation(s)
     assert result["routes"][0].node_path == ("b",)
     paths = write_outputs(result, tmp_path / "point")
-    row = _rows(paths["routes.csv"])[0]
+    row = read_rows(paths["routes.csv"])[0]
     assert row["geometry"].startswith("POINT (")
     geo = json.loads(paths["routes.geojson"].read_text(encoding="utf-8"))["features"][0]
     assert geo["geometry"]["type"] == "Point"

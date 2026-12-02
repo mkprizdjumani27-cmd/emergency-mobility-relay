@@ -1,6 +1,4 @@
-"""Chunk 5: the PRD §4 acceptance suite — every criterion as a black-box test.
-
-Rulings encoded here (session 2026-12-01):
+"""The PRD §4 acceptance suite — every criterion as a black-box test.
 
 * **Black-box only.** Each criterion runs the public pipeline
   ``load_scenario`` → ``run_allocation`` → ``write_outputs`` and asserts on
@@ -8,28 +6,26 @@ Rulings encoded here (session 2026-12-01):
   intermediate records. (The two relocated synthetic twins build their
   ``Scenario`` in code instead of ``load_scenario``, but still assert on the
   emitted files.)
-* **Moved, not duplicated.** Criterion-specific tests that used to live in
-  ``test_solver`` / ``test_allocation`` / ``test_outputs`` were relocated
-  here (their layer-level assertions re-expressed end to end), leaving only
-  layer-specific tests behind — no PRD §4 criterion is pinned twice *across
-  layers*; a criterion with two tests below always says so.
+* **Layer tests overlap on purpose.** Some layer tests (``test_routes``,
+  ``test_travel``, ``test_allocation``) also touch a criterion from inside
+  their layer; this suite is the file-level proof, not the only check.
 * **Isolated run:** ``uv run pytest -m acceptance`` (marker registered in
   ``pyproject.toml``).
 
 PRD §4 → tests::
 
     §4.1 capacity            test_no_vehicle_carries_more_passengers_than_capacity
-                              + test_caps_hold_when_demand_exceeds_the_fleet (moved, synthetic exact)
+                              + test_caps_hold_when_demand_exceeds_the_fleet (synthetic, exact)
     §4.2 closed roads        test_no_assigned_route_uses_a_closed_road
     §4.3 no_route            test_cut_off_pickup_is_unserved_with_no_route_and_never_assigned
     §4.4 insufficient fleet  test_insufficient_fleet_leftover_shows_as_unserved
                               (includes the toy's per-pickup reason split; the
                               synthetic reason cases stay in test_allocation)
     §4.5 capacity edges      test_capacity_edge_cases_on_the_toy
-                              + test_capacity_edge_cases_exact_on_a_synthetic_town (moved)
+                              + test_capacity_edge_cases_exact_on_a_synthetic_town
     §4.6 baseline vs flood   test_baseline_and_flood_differ_in_specific_ways
     §4.7 labels              test_simulated_inputs_keep_their_label_through_to_the_outputs
-    extra (user ruling)      test_real_musi_corridor_full_pipeline — toy + one real-graph smoke
+    extra                    test_real_graph_full_pipeline — toy + one real-graph smoke
 
 Toy ground truth this suite pins (data/toy, see data/toy/README.md):
 baseline serves 77 of 99 (fleet capacity 77 < reachable demand 91), flood
@@ -50,8 +46,9 @@ from types import SimpleNamespace
 import networkx as nx
 import pytest
 
+from support import read_rows, requires_real_graph, TOY
 from vehicle_allocation.allocation import run_allocation
-from vehicle_allocation.loaders import load_graph, load_hospitals, load_scenario
+from vehicle_allocation.loaders import load_scenario
 from vehicle_allocation.models import (
     DATA_LABELS,
     ClosedRoad,
@@ -66,17 +63,11 @@ from vehicle_allocation.travel import best_hospitals
 
 pytestmark = pytest.mark.acceptance
 
-ROOT = Path(__file__).resolve().parents[1]
-TOY = ROOT / "data" / "toy"
-REAL_DIR = ROOT / "data" / "musi_corridor"
 
 
 # --- helpers -------------------------------------------------------------------
 
 
-def _rows(path: Path) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
 
 
 def _summary(out: Path) -> dict:
@@ -85,15 +76,15 @@ def _summary(out: Path) -> dict:
 
 def _vehicle_caps() -> dict[str, int]:
     """Input-side capacities from vehicles.csv (NOT the capacity column we wrote)."""
-    return {r["vehicle_id"]: int(r["capacity"]) for r in _rows(TOY / "vehicles.csv")}
+    return {r["vehicle_id"]: int(r["capacity"]) for r in read_rows(TOY / "vehicles.csv")}
 
 
 def _demand_counts() -> dict[str, int]:
-    return {r["pickup_id"]: int(r["demand_count"]) for r in _rows(TOY / "demand_points.csv")}
+    return {r["pickup_id"]: int(r["demand_count"]) for r in read_rows(TOY / "demand_points.csv")}
 
 
 def _demand_labels() -> dict[str, str]:
-    return {r["pickup_id"]: r["data_label"] for r in _rows(TOY / "demand_points.csv")}
+    return {r["pickup_id"]: r["data_label"] for r in read_rows(TOY / "demand_points.csv")}
 
 
 def _closed_pairs() -> set[frozenset]:
@@ -105,29 +96,29 @@ def _closed_pairs() -> set[frozenset]:
 def _route_hops(out: Path) -> set[frozenset]:
     """Every consecutive node pair of every emitted route, as unordered pairs."""
     hops: set[frozenset] = set()
-    for row in _rows(out / "routes.csv"):
+    for row in read_rows(out / "routes.csv"):
         nodes = row["node_path"].split()
         hops.update(frozenset((u, v)) for u, v in zip(nodes, nodes[1:]))
     return hops
 
 
 def _routes_by_vehicle(out: Path) -> dict[str, str]:
-    return {r["vehicle_id"]: r["node_path"] for r in _rows(out / "routes.csv")}
+    return {r["vehicle_id"]: r["node_path"] for r in read_rows(out / "routes.csv")}
 
 
 def _served_by_pickup(out: Path) -> dict[str, int]:
     served: dict[str, int] = {}
-    for row in _rows(out / "assignments.csv"):
+    for row in read_rows(out / "assignments.csv"):
         served[row["pickup_id"]] = served.get(row["pickup_id"], 0) + int(row["passengers"])
     return served
 
 
 def _unserved_rows(out: Path) -> dict[str, dict]:
-    return {r["pickup_id"]: r for r in _rows(out / "unserved.csv")}
+    return {r["pickup_id"]: r for r in read_rows(out / "unserved.csv")}
 
 
 def _assigned_pickups(out: Path) -> set[str]:
-    return {r["pickup_id"] for r in _rows(out / "assignments.csv")}
+    return {r["pickup_id"] for r in read_rows(out / "assignments.csv")}
 
 
 def _town(vehicles: list[Vehicle], demand: list[Demand]) -> Scenario:
@@ -180,7 +171,7 @@ def test_no_vehicle_carries_more_passengers_than_capacity(baseline, flood):
     demand = _demand_counts()
     for label, fx in (("baseline", baseline), ("flood", flood)):
         out = fx.out
-        rows = _rows(out / "assignments.csv")
+        rows = read_rows(out / "assignments.csv")
         assert rows, f"{label}: toy must actually assign vehicles (vacuous otherwise)"
         seen: set[str] = set()
         served: dict[str, int] = {}
@@ -200,7 +191,7 @@ def test_no_vehicle_carries_more_passengers_than_capacity(baseline, flood):
 
 
 def test_caps_hold_when_demand_exceeds_the_fleet(tmp_path):
-    """§4.1/§4.4, exact — moved from test_solver (synthetic fleet of 8+6 vs demand 10+10)."""
+    """§4.1/§4.4, exact (synthetic fleet of 8+6 vs demand 10+10)."""
     out = tmp_path / "shortfall"
     scenario = _town(
         vehicles=[Vehicle("v1", "van", 8, "s1", 30.0, "manual"),
@@ -209,7 +200,7 @@ def test_caps_hold_when_demand_exceeds_the_fleet(tmp_path):
     )
     write_outputs(run_allocation(scenario), out)
 
-    rows = _rows(out / "assignments.csv")
+    rows = read_rows(out / "assignments.csv")
     assert len(rows) == 2  # one trip per vehicle
     by_vehicle = {r["vehicle_id"]: int(r["passengers"]) for r in rows}
     assert by_vehicle == {"v1": 8, "v2": 6}  # 8 + 6 fleet capacity is all there is
@@ -242,6 +233,14 @@ def test_no_assigned_route_uses_a_closed_road(baseline, flood):
         f"flood routes drive closed roads: {sorted(map(sorted, flood_hops & closed))}"
     )
 
+    # n2–n5 (1000 m) is v1's strict shortest way to p1 at baseline; with it
+    # closed, v1 must take the n1–n4–n5 detour (no tie involved).
+    def v1_path(out: Path) -> str:
+        return next(r["node_path"] for r in read_rows(out / "routes.csv") if r["vehicle_id"] == "v1")
+
+    assert v1_path(baseline.out) == "n1 n2 n5 n6 n7"
+    assert v1_path(flood.out) == "n1 n4 n5 n6 n7"
+
 
 # --- PRD §4.3: no-route pickup shows as unserved, never assigned ---------------
 
@@ -268,7 +267,7 @@ def test_cut_off_pickup_is_unserved_with_no_route_and_never_assigned(baseline, f
 
 
 def test_insufficient_fleet_leftover_shows_as_unserved(baseline):
-    """§4.4, plus the toy's per-pickup reason split (DECISIONS #27).
+    """§4.4, plus the toy's per-pickup reason split (DECISIONS D9).
 
     The toy-side reason pin moved here; the synthetic precedence cases stay
     in ``test_allocation`` as layer tests.
@@ -296,7 +295,7 @@ def test_insufficient_fleet_leftover_shows_as_unserved(baseline):
     assert summary["served"] + summary["unserved"] == summary["total_demand"] == 99
     assert sum(int(r["unserved_count"]) for r in _unserved_rows(out).values()) == summary["unserved"]
 
-    # per-pickup reason split (DECISIONS #27) exactly as it lands in the file:
+    # per-pickup reason split (DECISIONS D9) exactly as it lands in the file:
     # p2/p4 got vehicles but ran out, p5 got none, p3 is unreachable.
     unserved = _unserved_rows(out)
     assert {pid: r["reason"] for pid, r in sorted(unserved.items())} == {
@@ -318,8 +317,8 @@ def test_insufficient_fleet_leftover_shows_as_unserved(baseline):
 
 def test_capacity_edge_cases_on_the_toy(baseline, flood):
     caps, demand = _vehicle_caps(), _demand_counts()
-    b_rows = {r["vehicle_id"]: r for r in _rows(baseline.out / "assignments.csv")}
-    f_rows = {r["vehicle_id"]: r for r in _rows(flood.out / "assignments.csv")}
+    b_rows = {r["vehicle_id"]: r for r in read_rows(baseline.out / "assignments.csv")}
+    f_rows = {r["vehicle_id"]: r for r in read_rows(flood.out / "assignments.csv")}
 
     # demand exactly equal to capacity: v1 fills p1 exactly (both modes, pinned)
     assert demand["p1"] == caps["v1"] == 40
@@ -338,7 +337,7 @@ def test_capacity_edge_cases_on_the_toy(baseline, flood):
 
 
 def test_capacity_edge_cases_exact_on_a_synthetic_town(tmp_path):
-    """§4.5 exact — moved from test_solver's ``test_capacity_edge_cases_prd_section4``."""
+    """§4.5 exact on a synthetic town."""
     out = tmp_path / "edge_cases"
     scenario = _town(
         vehicles=[Vehicle("v1", "van", 5, "s1", 30.0, "manual"),
@@ -348,7 +347,7 @@ def test_capacity_edge_cases_exact_on_a_synthetic_town(tmp_path):
     write_outputs(run_allocation(scenario), out)
 
     assert _served_by_pickup(out) == {"A": 5, "B": 1}
-    by_vehicle = {r["vehicle_id"]: int(r["passengers"]) for r in _rows(out / "assignments.csv")}
+    by_vehicle = {r["vehicle_id"]: int(r["passengers"]) for r in read_rows(out / "assignments.csv")}
     assert by_vehicle["v1"] == 5  # demand exactly == capacity -> exact fill
     assert by_vehicle["v2"] == 1  # demand of 1, vehicle larger than demand -> 1, not more
     assert not _unserved_rows(out)
@@ -369,7 +368,6 @@ def test_baseline_and_flood_differ_in_specific_ways(tmp_path):
     # headline: closures cost 16 served people and one vehicle's work
     assert (base_sum["served"], base_sum["unserved"], base_sum["vehicles_used"]) == (77, 22, 4)
     assert (flood_sum["served"], flood_sum["unserved"], flood_sum["vehicles_used"]) == (61, 38, 3)
-    assert base_sum["served"] != flood_sum["served"]
     assert base_sum["total_demand"] == flood_sum["total_demand"] == 99
 
     # p2 flips from served (22) to fully unserved no_route (30)
@@ -394,7 +392,7 @@ def test_baseline_and_flood_differ_in_specific_ways(tmp_path):
 
 def test_simulated_inputs_keep_their_label_through_to_the_outputs(baseline, flood):
     labels = _demand_labels()
-    vehicle_labels = {r["vehicle_id"]: r["data_label"] for r in _rows(TOY / "vehicles.csv")}
+    vehicle_labels = {r["vehicle_id"]: r["data_label"] for r in read_rows(TOY / "vehicles.csv")}
 
     # D4: the row carries the *demand* row's label, not the vehicle's —
     # v1 is manual / p1 simulated, and (flood) v3 is simulated / p4 manual.
@@ -404,7 +402,7 @@ def test_simulated_inputs_keep_their_label_through_to_the_outputs(baseline, floo
     for label, fx in (("baseline", baseline), ("flood", flood)):
         out = fx.out
         for filename in ("assignments.csv", "unserved.csv", "routes.csv"):
-            for row in _rows(out / filename):
+            for row in read_rows(out / filename):
                 assert row["data_label"] in DATA_LABELS, (
                     f"{label}/{filename}: {row['pickup_id']} label "
                     f"{row['data_label']!r} is not a legal enum value"
@@ -413,12 +411,12 @@ def test_simulated_inputs_keep_their_label_through_to_the_outputs(baseline, floo
                     f"{label}/{filename}: {row['pickup_id']} lost its label "
                     f"(expected {labels[row['pickup_id']]}, got {row['data_label']})"
                 )
-        by_vehicle = {r["vehicle_id"]: r for r in _rows(out / "assignments.csv")}
+        by_vehicle = {r["vehicle_id"]: r for r in read_rows(out / "assignments.csv")}
         if label == "baseline":
             assert by_vehicle["v1"]["data_label"] == "simulated"  # vehicle says manual
         else:
             assert by_vehicle["v3"]["data_label"] == "manual"  # vehicle says simulated
-        present = {r["data_label"] for r in _rows(out / "assignments.csv")}
+        present = {r["data_label"] for r in read_rows(out / "assignments.csv")}
         assert {"simulated", "manual"} <= present, f"{label}: both labels must appear"
 
     for fx in (baseline, flood):
@@ -428,18 +426,14 @@ def test_simulated_inputs_keep_their_label_through_to_the_outputs(baseline, floo
 # --- extra (user ruling 2026-12-01): one real-graph smoke criterion ------------
 
 
-@pytest.mark.skipif(
-    not (REAL_DIR / "musi_corridor.graphml").exists(),
-    reason="Musi-corridor graph is gitignored; pull with scripts/pull_osm.py (KNOWN_ISSUES #10)",
-)
-def test_real_musi_corridor_full_pipeline(tmp_path):
-    """Full file-level pipeline on the real 18k-node graph + closure re-run."""
-    graph = load_graph(REAL_DIR / "musi_corridor.graphml")
-    hospitals = load_hospitals(REAL_DIR / "hospitals.csv", graph)
+@requires_real_graph
+def test_real_graph_full_pipeline(tmp_path, real_graph, real_hospitals):
+    """Full file-level pipeline on the real Hyderabad graph + closure re-run."""
+    graph, hospitals = real_graph, real_hospitals
 
     # sample candidates, keep only nodes a hospital is reachable from, and
     # start every vehicle *at* its pickup's node so feasible pairs are
-    # guaranteed despite 38 disconnected pockets (KNOWN_ISSUES #11)
+    # guaranteed despite disconnected pockets (KNOWN_ISSUES #11)
     step = max(1, len(graph) // 10)
     sample = sorted(graph.nodes)[::step][:10]
     candidates = [Pickup(f"rp{i}", node, "simulated") for i, node in enumerate(sample)]
@@ -465,7 +459,7 @@ def test_real_musi_corridor_full_pipeline(tmp_path):
     out = tmp_path / "base"
     write_outputs(run_allocation(scenario), out)
 
-    rows = _rows(out / "assignments.csv")
+    rows = read_rows(out / "assignments.csv")
     assert rows, "vehicles start at their pickup's node — assignments can't be empty"
     for row in rows:
         assert int(row["passengers"]) <= int(row["capacity"]) == 20
@@ -492,7 +486,7 @@ def test_real_musi_corridor_full_pipeline(tmp_path):
 
     # non-vacuity: the closure must cost *rerouting*, not service — other
     # vehicles' pickups stay reachable, so the flood run still assigns
-    flood_rows = _rows(flood_out / "assignments.csv")
+    flood_rows = read_rows(flood_out / "assignments.csv")
     assert flood_rows, "closure must reroute, not zero out the whole run"
     assert not (_route_hops(flood_out) & {closed}), "real-graph route drives the closed road"
     assert _routes_by_vehicle(flood_out) != base_routes, "closure must change the emitted routes"

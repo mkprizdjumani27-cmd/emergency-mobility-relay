@@ -1,15 +1,15 @@
 # SCHEMAS — Vehicle Allocation Module
 
-**Status: PROPOSED — circulate to the whole team Day 1 (PRD §7: ID/column mismatches are the top integration risk).**
+**Status: in use** (toy + real loaders enforce it; outputs amended by D10). Circulate changes to the whole team — PRD §7: ID/column mismatches are the top integration risk.
 Owner: Uzain. Every rule below applies to *all* files unless noted.
 
 ## Conventions (all files)
 
 - **Encoding:** UTF-8, comma-separated, header row required.
-- **IDs:** stable string IDs (`pickup_id`, `vehicle_id`, `hospital_id`, node IDs matching the GraphML). No whitespace, no renaming between files — the same ID appears verbatim in every file that references it.
+- **IDs:** stable string IDs (`pickup_id`, `vehicle_id`, `hospital_id`, node IDs matching the GraphML). No whitespace, no renaming between files — the same ID appears verbatim in every file that references it. Loaders read every cell as text, so `001` stays `001`.
 - **`data_label` column: present in every file, one of `source_derived` | `manual` | `simulated`.** Values must survive through to outputs (PRD §4).
 - **Missing values:** empty cell = missing. No sentinel values like `-1` or `N/A`.
-- **Nodes:** every node reference is a GraphML node id from `hyderabad_drive.graphml` (or the toy graph). Where a file allows `node` **or** `lat,lon`, the loader resolves lat/lon to the nearest graph node and records the resolution.
+- **Nodes:** every node reference is a GraphML node id from `hyderabad_drive.graphml` (or the toy graph). Where a file allows `node` **or** `lat,lon`, the loader resolves lat/lon to the nearest graph node and records the resolution. A point more than 500 m from every node is rejected (swapped lat/lon, or outside the graph).
 
 ## Input files
 
@@ -54,6 +54,8 @@ Owner: Uzain. Every rule below applies to *all* files unless noted.
 
 ### `closed_roads.csv`
 
+Optional — absent means no closures (the baseline run).
+
 | column | type | notes |
 |---|---|---|
 | `u` | str | GraphML edge endpoint |
@@ -64,11 +66,11 @@ Owner: Uzain. Every rule below applies to *all* files unless noted.
 
 ### `reachability_results.csv` — from Muhammad
 
-*Unconfirmed — Muhammad owns this file.* Working assumption: one row per (pickup, hospital) pair that is reachable, or per-pickup summary. The allocator's own NetworkX reachability check (PRD §2.1) is authoritative; this file is used to cross-check.
+*Unconfirmed — Muhammad owns this file.* Working assumption: one row per (pickup, hospital) pair that is reachable (`pickup_id,hospital_id,data_label`). **Optional** (D12): the allocator's own NetworkX reachability check (PRD §2.1) is authoritative; this file is only a cross-check.
 
 ### Graph: `hyderabad_drive.graphml`
 
-Closed roads are **removed before** travel-time computation, per PRD §2.1.
+Exactly one `*.graphml` per scenario directory. Hyderabad, Sindh (D13); pulled by `scripts/pull_osm.py`. Closed roads are **removed before** travel-time computation, per PRD §2.1.
 
 ## Output files (PRD §3)
 
@@ -97,7 +99,7 @@ Closed roads are **removed before** travel-time computation, per PRD §2.1.
 
 - **`routes.geojson`** — a `FeatureCollection`, one `LineString` Feature per
   assignment (`Point` for the degenerate one-node trip), coordinates
-  `[lon, lat]` from the graph's `x`/`y`; properties: `vehicle_id`,
+  `[lon, lat]` from the graph's `x`/`y`, plus the curve points of each OSM edge `geometry` where present; properties: `vehicle_id`,
   `pickup_id`, `hospital_id`, `distance_m`, `node_path`, `data_label`, `note`.
 - **`routes.csv`** — `vehicle_id, pickup_id, hospital_id, node_path, distance_m, geometry, data_label, note`
   where `node_path` is space-joined node ids, `geometry` is WKT, and `note`

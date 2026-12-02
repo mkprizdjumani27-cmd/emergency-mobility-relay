@@ -1,4 +1,4 @@
-"""Typed records produced by the validating loaders (Chunk 1).
+"""Typed records produced by the validating loaders.
 
 DataFrame in -> these dataclasses out. ``data_label`` is carried on every
 record so input provenance survives through to the outputs (PRD §4).

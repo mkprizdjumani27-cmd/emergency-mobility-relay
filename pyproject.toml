@@ -23,6 +23,7 @@ packages = ["vehicle_allocation"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
 markers = [
     "acceptance: PRD §4 acceptance criteria — black-box, file-level (run: pytest -m acceptance)",
 ]

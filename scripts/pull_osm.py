@@ -1,14 +1,14 @@
-"""Pull real Hyderabad OSM data -> a drive-graph GraphML + hospitals.csv.
+"""Pull real Hyderabad (Sindh, Pakistan) OSM data -> a drive-graph GraphML + hospitals.csv.
 
 Build-time tool. Run it with osmnx pulled in ad-hoc so osmnx does NOT become a
 runtime dependency (the loaders only ever read the resulting GraphML with
 networkx):
 
-    uv run --with osmnx scripts/pull_osm.py
-    uv run --with osmnx scripts/pull_osm.py --bbox 78.40 17.30 78.60 17.45 --out data/hyderabad --name hyderabad_drive
+    uv run --with 'osmnx>=2' scripts/pull_osm.py
+    uv run --with 'osmnx>=2' scripts/pull_osm.py --bbox 68.30 25.30 68.45 25.45 --out data/hyderabad --name hyderabad_drive
 
-Defaults to the **Musi river corridor** through central Hyderabad (the flood
-zone). Output:
+Defaults to central Hyderabad, Sindh, from the Indus bank east through the
+city. Output:
 
     <out>/<name>.graphml   directed drive graph; nodes carry x/y, edges carry length
     <out>/hospitals.csv    hospital_id,lat,lon,data_label  (loaders snap lat/lon -> nearest node)
@@ -27,8 +27,8 @@ import networkx as nx
 import osmnx as ox
 
 # (left/west, bottom/south, right/east, top/north) in EPSG:4326 degrees.
-# Musi river corridor: Old City -> Chaderghat -> Nampally -> Abids.
-MUSI_CORRIDOR = (78.445, 17.335, 78.515, 17.395)
+# Central Hyderabad, Sindh: Indus west bank edge -> city centre -> Latifabad.
+HYDERABAD_SINDH = (68.32, 25.34, 68.42, 25.43)
 
 
 def pull_graph(bbox: tuple[float, float, float, float]) -> nx.MultiDiGraph:
@@ -60,9 +60,9 @@ def pull_hospitals(bbox: tuple[float, float, float, float]):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--bbox", nargs=4, type=float, default=MUSI_CORRIDOR, metavar=("L", "B", "R", "T"))
-    ap.add_argument("--out", default="data/musi_corridor", help="output directory")
-    ap.add_argument("--name", default="musi_corridor", help="graph basename (without .graphml)")
+    ap.add_argument("--bbox", nargs=4, type=float, default=HYDERABAD_SINDH, metavar=("L", "B", "R", "T"))
+    ap.add_argument("--out", default="data/hyderabad", help="output directory")
+    ap.add_argument("--name", default="hyderabad_drive", help="graph basename (without .graphml)")
     args = ap.parse_args()
 
     bbox = tuple(args.bbox)

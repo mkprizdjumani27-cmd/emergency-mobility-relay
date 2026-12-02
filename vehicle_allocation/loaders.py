@@ -1,4 +1,4 @@
-"""Validating loaders: CSV/GraphML -> typed records (Chunk 1).
+"""Validating loaders: CSV/GraphML -> typed records.
 
 Each loader reads one file, validates it against ``SCHEMAS.md``, and returns
 dataclasses with ``data_label`` preserved. Anything that violates the contract
@@ -16,16 +16,22 @@ Per SCHEMAS.md, an empty cell means *missing*: for **required** fields that is
 an error, for **optional** fields (``vulnerable_count``, ``priority_weight``)
 the documented default is applied instead.
 
+Every column is read as text (``dtype=str``) so ids such as ``001`` survive
+verbatim into the outputs; numbers are parsed explicitly per column.
+
 Lat/lon cells are resolved to the nearest graph node (SCHEMAS.md "Nodes"
-convention); the resolved node and the original coordinates are both kept.
+convention); the resolved node and the original coordinates are both kept. A
+point more than :data:`MAX_SNAP_M` from every node is a ``SchemaError``
+(swapped lat/lon, or a site outside the graph's area).
 
 Closed roads are treated as **unordered**: a ``(u, v)`` row blocks that road in
 both directions. ``load_closed_roads`` validates the endpoints against the graph
-but keeps them verbatim — the caller (Chunk 2+) must remove *both* arcs.
+but keeps them verbatim — the caller (``strip_closed_roads``) must remove *both* arcs.
 """
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Iterable
 
@@ -44,6 +50,7 @@ from vehicle_allocation.models import (
 )
 
 __all__ = [
+    "MAX_SNAP_M",
     "SchemaError",
     "index_by",
     "load_closed_roads",
@@ -64,9 +71,6 @@ class SchemaError(ValueError):
 def index_by(items: Iterable, attr: str, what: str) -> dict:
     """Key records by ``attr`` for id lookups; duplicates are a contract
     breach, not data — the same rule the loaders apply to id columns.
-
-    Shared by the solver and the route layer (was copied in both, caught by
-    the Chunk 4 review).
     """
     out = {}
     for item in items:
@@ -79,6 +83,14 @@ def index_by(items: Iterable, attr: str, what: str) -> dict:
 
 # Sentinel: "no default given" (0 / 1.0 are valid defaults, so None won't do).
 _MISSING = object()
+
+#: Furthest a lat/lon point may sit from its resolved graph node, in metres.
+MAX_SNAP_M = 500.0
+
+
+def _read_csv(path: str | Path) -> pd.DataFrame:
+    """Read a CSV as text: ids keep leading zeros, only empty cells are missing."""
+    return pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
 
 
 # --- low-level helpers ----------------------------------------------------
@@ -143,10 +155,11 @@ def _int_col(
                 continue
             raise SchemaError(f"{source}: row {idx}: '{col}' is missing (empty cell)")
         try:
-            ival = int(val)
-            if float(val) != ival:
+            fval = float(val)
+            ival = int(fval)
+            if fval != ival:
                 raise ValueError
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise SchemaError(f"{source}: row {idx}: '{col}' must be an integer (got {val!r})") from None
         if min_value is not None and ival < min_value:
             raise SchemaError(f"{source}: row {idx}: '{col}' must be >= {min_value} (got {ival})")
@@ -173,6 +186,8 @@ def _float_col(
             fval = float(val)
         except (TypeError, ValueError):
             raise SchemaError(f"{source}: row {idx}: '{col}' must be a number (got {val!r})") from None
+        if not math.isfinite(fval):
+            raise SchemaError(f"{source}: row {idx}: '{col}' must be a finite number (got {val!r})")
         if exclusive_min is not None and not fval > exclusive_min:
             raise SchemaError(f"{source}: row {idx}: '{col}' must be > {exclusive_min} (got {fval})")
         out.append(fval)
@@ -193,11 +208,22 @@ def _check_unique(values: list[str], *, col: str, source: str) -> None:
 # --- node / lat-lon resolution --------------------------------------------
 
 
+def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in metres."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (
+        math.sin((p2 - p1) / 2) ** 2
+        + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6_371_000 * math.asin(math.sqrt(a))
+
+
 def _nearest_node(graph: nx.Graph, lat: float, lon: float, *, source: str) -> str:
     """Nearest graph node by Euclidean distance on (x=lon, y=lat).
 
-    Good enough for nearest-node lookup on a dense road network; not a
-    geodesic. Revisit if the real graph's coordinate space needs it (Ch6).
+    Good enough for picking the nearest node on a dense road network (not a
+    geodesic). The snap itself is then measured in metres and rejected above
+    :data:`MAX_SNAP_M`.
     """
     best: str | None = None
     best_d = float("inf")
@@ -210,6 +236,13 @@ def _nearest_node(graph: nx.Graph, lat: float, lon: float, *, source: str) -> st
             best, best_d = str(node), d
     if best is None:
         raise SchemaError(f"{source}: graph has no nodes with x/y coordinates; cannot resolve lat/lon")
+    node = graph.nodes[best]
+    snap_m = _haversine_m(lat, lon, float(node["y"]), float(node["x"]))
+    if snap_m > MAX_SNAP_M:
+        raise SchemaError(
+            f"{source}: point (lat={lat}, lon={lon}) is {snap_m:.0f} m from the nearest "
+            f"graph node {best!r} (limit {MAX_SNAP_M:.0f} m) — swapped lat/lon, or outside the graph?"
+        )
     return best
 
 
@@ -217,7 +250,7 @@ def _resolve_node_cell(value: str, graph: nx.Graph, *, source: str, where: str) 
     """Resolve a 'graph node id OR lat,lon' cell -> (node, lat, lon).
 
     Tolerates surrounding whitespace and spaces around the comma so a
-    human-written ``"17.301, 78.419"`` still resolves (``float`` strips it).
+    human-written ``"25.391, 68.379"`` still resolves (``float`` strips it).
     """
     value = value.strip()
     if value in graph.nodes:
@@ -247,11 +280,11 @@ def _validate_node(node: str, graph: nx.Graph, *, source: str, where: str) -> No
 # --- graph attribute normalization ----------------------------------------
 # The toy graphml (written by networkx) carries native float/int attributes;
 # OSM graphml (written by osmnx) round-trips *every* attribute as a string.
-# Left alone, edge `length` would be a str on real data and Ch2's travel-time
+# Left alone, edge `length` would be a str on real data and the travel-time
 # arithmetic would fail there while passing on the toy — the exact toy->real
 # trap. Coerce the attributes we compute on so every graph source yields
 # identical runtime types. Unparseable values are left untouched (never crash
-# the load) so Ch2 can surface them against the right row.
+# the load) so ``strip_closed_roads`` can surface them against the right row.
 
 def _coerce_float(v):
     try:
@@ -316,7 +349,7 @@ def load_graph(path: str | Path) -> nx.Graph:
 
 def _load_node_records(path: str | Path, graph: nx.Graph, *, id_field: str, cls):
     """Load pickup_points.csv / hospitals.csv (node OR lat/lon form)."""
-    df = pd.read_csv(path)
+    df = _read_csv(path)
     source = Path(path).name
     has_node = "node" in df.columns
     has_lat, has_lon = "lat" in df.columns, "lon" in df.columns
@@ -362,7 +395,7 @@ def load_hospitals(path: str | Path, graph: nx.Graph) -> list[Hospital]:
 
 
 def load_demand(path: str | Path) -> list[Demand]:
-    df = pd.read_csv(path)
+    df = _read_csv(path)
     source = Path(path).name
     _check_columns(
         df,
@@ -400,7 +433,7 @@ def load_demand(path: str | Path) -> list[Demand]:
 
 
 def load_vehicles(path: str | Path, graph: nx.Graph) -> list[Vehicle]:
-    df = pd.read_csv(path)
+    df = _read_csv(path)
     source = Path(path).name
     _check_columns(
         df,
@@ -451,7 +484,7 @@ def load_closed_roads(path: str | Path, graph: nx.Graph) -> list[ClosedRoad]:
     Rows are **unordered** — ``(u, v)`` blocks the road in both directions.
     Endpoints are kept verbatim; removing *both* arcs is the caller's job.
     """
-    df = pd.read_csv(path)
+    df = _read_csv(path)
     source = Path(path).name
     _check_columns(df, required=["u", "v", "data_label"], optional=["reason"], source=source)
     labels = _read_labels(df, source)
@@ -480,10 +513,10 @@ def load_reachability(path: str | Path) -> list[Reachability]:
     """Load reachability_results.csv (Muhammad's file — format unconfirmed).
 
     Working assumption (KNOWN_ISSUES #3): one row per (pickup, hospital) pair.
-    Revisit in Ch6 when the real file arrives; the allocator's own NetworkX
-    check is authoritative either way.
+    A cross-check only (D12): the allocator's own NetworkX check is
+    authoritative, and ``load_scenario`` treats the file as optional.
     """
-    df = pd.read_csv(path)
+    df = _read_csv(path)
     source = Path(path).name
     _check_columns(
         df, required=["pickup_id", "hospital_id", "data_label"], optional=[], source=source
@@ -501,21 +534,27 @@ def load_reachability(path: str | Path) -> list[Reachability]:
 def load_scenario(data_dir: str | Path) -> Scenario:
     """Load every file in a scenario directory into one :class:`Scenario`.
 
-    The graph is read first (node-bearing loaders need it), then the CSVs, then
-    cross-file foreign keys are checked.
+    The directory must hold exactly one ``*.graphml``. ``closed_roads.csv``
+    (absent = baseline, no closures) and ``reachability_results.csv`` (a
+    cross-check only, never used by the allocator) are optional. The graph is
+    read first (node-bearing loaders need it), then the CSVs, then cross-file
+    foreign keys are checked.
     """
     data_dir = Path(data_dir)
     graph_paths = sorted(data_dir.glob("*.graphml"))
-    if not graph_paths:
-        raise SchemaError(f"{data_dir}: no .graphml file found")
+    if len(graph_paths) != 1:
+        found = [p.name for p in graph_paths] or "none"
+        raise SchemaError(f"{data_dir}: need exactly one .graphml file (found: {found})")
 
     graph = load_graph(graph_paths[0])
     pickups = load_pickups(data_dir / "pickup_points.csv", graph)
     demand = load_demand(data_dir / "demand_points.csv")
     vehicles = load_vehicles(data_dir / "vehicles.csv", graph)
     hospitals = load_hospitals(data_dir / "hospitals.csv", graph)
-    closed_roads = load_closed_roads(data_dir / "closed_roads.csv", graph)
-    reachability = load_reachability(data_dir / "reachability_results.csv")
+    closed_path = data_dir / "closed_roads.csv"
+    closed_roads = load_closed_roads(closed_path, graph) if closed_path.exists() else []
+    reach_path = data_dir / "reachability_results.csv"
+    reachability = load_reachability(reach_path) if reach_path.exists() else []
 
     pickup_ids = {p.pickup_id for p in pickups}
     hospital_ids = {h.hospital_id for h in hospitals}
