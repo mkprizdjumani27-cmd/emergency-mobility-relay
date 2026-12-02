@@ -1,0 +1,226 @@
+"""Tests for the one-call entrypoint ``run_allocation`` (PRD §3).
+
+Wires strip → best-hospital → solver → routes → reason/summary assembly.
+
+* **Scenario in, dict out** — ``run_allocation(scenario, config)``: the
+  caller hands the loaded :class:`Scenario` with the **raw** graph; closures
+  are stripped internally on a copy, so the same object serves baseline
+  (``closed_roads=[]``) and flood runs.
+* **Reason enum** (unserved.csv): ``no_route`` when Ch2's None-triple marks
+  the pickup unreachable (always, whatever the fleet did), otherwise
+  ``capacity_exhausted`` if the pickup received ≥1 vehicle and
+  ``insufficient_fleet`` if it received none — a per-pickup, local rule
+  (D9). Toy-based §4 reason checks live in ``test_acceptance.py``.
+* **Summary**: PRD §3's four numbers plus diagnostics (weighted value,
+  ``optimal`` flag, fleet size).
+"""
+
+from __future__ import annotations
+
+import networkx as nx
+
+from support import bidir, TOY
+from vehicle_allocation.allocation import UnservedRow, run_allocation
+from vehicle_allocation.loaders import load_scenario
+from vehicle_allocation.models import Demand, Hospital, Pickup, Scenario, Vehicle
+
+
+
+
+
+def _node(g: nx.DiGraph, n: str, lon: float) -> nx.DiGraph:
+    g.add_node(n, x=lon, y=17.5)
+    return g
+
+
+def _scenario(**over) -> Scenario:
+    """Tiny synthetic town: a-b-c road, hospital on c, straight line east."""
+    g = bidir(("a", "b", 100.0), ("b", "c", 100.0), ("c", "d", 100.0), ("d", "e", 100.0))
+    for n, lon in zip("abcde", (78.0, 78.1, 78.2, 78.3, 78.4)):
+        _node(g, n, lon)
+    base = dict(
+        graph=g,
+        pickups=[Pickup("p1", "b", "simulated"), Pickup("p2", "c", "simulated")],
+        demand=[Demand("p1", 10, "simulated"), Demand("p2", 5, "simulated")],
+        vehicles=[Vehicle("v1", "van", 4, "a", 30.0, "manual")],
+        hospitals=[Hospital("h1", "d", "source_derived")],
+        closed_roads=[],
+        reachability=[],
+    )
+    base.update(over)
+    return Scenario(**base)
+
+
+# --- contract: keys, wiring, immutability -----------------------------------
+
+
+def test_returns_exactly_the_four_contract_keys():
+    result = run_allocation(load_scenario(TOY))
+    assert set(result) == {"assignments", "routes", "unserved", "summary"}
+
+
+def test_one_route_per_assignment_matching_ids():
+    result = run_allocation(load_scenario(TOY))
+    assert len(result["routes"]) == len(result["assignments"])
+    by_vehicle = {a.vehicle_id: a for a in result["assignments"]}
+    for r in result["routes"]:
+        a = by_vehicle[r.vehicle_id]
+        assert (r.pickup_id, r.hospital_id) == (a.pickup_id, a.hospital_id)
+        assert r.data_label == a.data_label
+
+
+def test_the_raw_graph_is_never_mutated():
+    scenario = load_scenario(TOY)
+    n_arcs = scenario.graph.number_of_edges()
+    before = scenario.graph.has_edge("n2", "n5")
+    run_allocation(scenario)  # flood run: strips internally on a copy
+    assert scenario.graph.number_of_edges() == n_arcs
+    assert scenario.graph.has_edge("n2", "n5") is before is True
+
+
+# --- reason enum (unserved.csv) ---------------------------------------------
+
+
+def _reasons(result) -> dict[str, UnservedRow]:
+    return {u.pickup_id: u for u in result["unserved"]}
+
+
+def test_capacity_exhausted_and_insufficient_fleet_in_one_run():
+    # p1 (weight 2) beats p2 (weight 1) for the single 4-seat vehicle -> the
+    # pickup that got a vehicle is capacity_exhausted, the one that got
+    # nothing is insufficient_fleet — the per-pickup rule, side by side.
+    s = _scenario(
+        pickups=[Pickup("p1", "b", "simulated"), Pickup("p2", "c", "simulated")],
+        demand=[Demand("p1", 10, "simulated", priority_weight=2.0), Demand("p2", 5, "simulated")],
+        vehicles=[Vehicle("v1", "van", 4, "a", 30.0, "manual")],
+    )
+    reasons = _reasons(run_allocation(s))
+    assert set(reasons) == {"p1", "p2"}
+    assert reasons["p1"].reason == "capacity_exhausted"
+    assert reasons["p1"].unserved_count == 6  # 10 demand - 4 carried
+    assert reasons["p2"].reason == "insufficient_fleet"
+    assert reasons["p2"].unserved_count == 5
+
+
+def test_insufficient_fleet_when_the_pickup_received_no_vehicle():
+    # v1 (cap 5) serves one of p1/p5; the other pickup gets 0 vehicles
+    s = _scenario(
+        pickups=[Pickup("p1", "b", "simulated"), Pickup("p5", "e", "simulated")],
+        demand=[Demand("p1", 5, "simulated"), Demand("p5", 5, "simulated")],
+        vehicles=[Vehicle("v1", "van", 5, "c", 30.0, "manual")],
+        hospitals=[Hospital("h1", "d", "source_derived")],
+    )
+    result = run_allocation(s)
+    reasons = _reasons(result)
+    assigned = {a.pickup_id for a in result["assignments"]}
+    assert len(assigned) == 1
+    # v1 (5 seats) fully serves one pickup; the other gets nothing
+    unassigned = ({"p1", "p5"} - assigned).pop()
+    assert set(reasons) == {unassigned}
+    assert reasons[unassigned].reason == "insufficient_fleet"
+    assert reasons[unassigned].unserved_count == 5
+
+
+def test_no_route_reason_beats_the_fleet_interpretation():
+    # p9 sits on an isolated node: no vehicle can ever reach it, so it can
+    # never be assigned — the reason is still no_route, not insufficient_fleet.
+    g = bidir(("a", "b", 100.0), ("b", "c", 100.0), ("c", "d", 100.0))
+    for n, lon in zip("abcd", (78.0, 78.1, 78.2, 78.3)):
+        _node(g, n, lon)
+    _node(g, "e", 79.0)  # isolated: coordinates but no edges
+    s = Scenario(
+        graph=g,
+        pickups=[Pickup("p1", "b", "simulated"), Pickup("p9", "e", "simulated")],
+        demand=[Demand("p1", 5, "simulated"), Demand("p9", 5, "simulated")],
+        vehicles=[Vehicle("v1", "van", 5, "a", 30.0, "manual")],
+        hospitals=[Hospital("h1", "d", "source_derived")],
+        closed_roads=[],
+        reachability=[],
+    )
+    result = run_allocation(s)
+    reasons = _reasons(result)
+    assert reasons["p9"].reason == "no_route"
+    assert "p9" not in {a.pickup_id for a in result["assignments"]}
+
+
+def test_fully_served_pickups_get_no_row():
+    # p2 (demand 3, weight 2) is fully served -> no unserved row; p1 only
+    # gets 5 of 10 seats -> a capacity_exhausted row for p1 alone.
+    s = _scenario(
+        pickups=[Pickup("p1", "b", "simulated"), Pickup("p2", "c", "simulated")],
+        demand=[Demand("p1", 8, "simulated"), Demand("p2", 3, "simulated", priority_weight=2.0)],
+        vehicles=[
+            Vehicle("v1", "van", 5, "a", 30.0, "manual"),
+            Vehicle("v2", "van", 5, "b", 30.0, "manual"),
+        ],
+    )
+    reasons = _reasons(run_allocation(s))
+    assert set(reasons) == {"p1"}
+    assert reasons["p1"].reason == "capacity_exhausted"
+    assert reasons["p1"].unserved_count == 3  # 8 - 5 carried
+
+
+# --- summary ----------------------------------------------------------------
+
+
+def test_summary_reports_the_prd_numbers():
+    scenario = load_scenario(TOY)
+    result = run_allocation(scenario)
+    s = result["summary"]
+    assert set(s) >= {"total_demand", "served", "unserved", "vehicles_used"}
+    assert s["total_demand"] == 99
+    assert s["served"] == sum(a.passengers for a in result["assignments"])
+    assert s["unserved"] == sum(u.unserved_count for u in result["unserved"]) == 99 - s["served"]
+    assert s["vehicles_used"] == len(result["assignments"])
+    assert s["vehicles_available"] == len(scenario.vehicles)
+    # diagnostics for D6 / the report
+    assert isinstance(s["optimal"], bool)
+    assert s["weighted_value"] > 0
+
+
+# --- label enum legality ------------------------------------------------------
+
+
+def test_every_data_label_is_a_legal_enum_value():
+    from vehicle_allocation.models import DATA_LABELS
+
+    result = run_allocation(load_scenario(TOY))
+    for rows in (result["assignments"], result["routes"], result["unserved"]):
+        assert all(r.data_label in DATA_LABELS for r in rows)
+
+
+# --- edge cases --------------------------------------------------------------
+
+
+def test_empty_scenario_yields_empty_outputs():
+    g = _node(bidir(), "a", 78.0)
+    s = Scenario(
+        graph=g, pickups=[], demand=[], vehicles=[], hospitals=[], closed_roads=[], reachability=[]
+    )
+    result = run_allocation(s)
+    assert result["assignments"] == []
+    assert result["routes"] == []
+    assert result["unserved"] == []
+    assert result["summary"]["total_demand"] == 0
+    assert result["summary"]["served"] == 0
+    assert result["summary"]["vehicles_used"] == 0
+
+
+def test_no_vehicles_means_everything_unserved_as_insufficient_fleet():
+    s = _scenario(vehicles=[])
+    result = run_allocation(s)
+    reasons = _reasons(result)
+    assert set(reasons) == {"p1", "p2"}
+    assert all(r.reason == "insufficient_fleet" for r in reasons.values())
+    assert result["summary"]["vehicles_used"] == 0
+    assert result["summary"]["served"] == 0
+
+
+def test_unserved_row_record_shape():
+    result = run_allocation(load_scenario(TOY))
+    row = _reasons(result)["p3"]
+    assert isinstance(row, UnservedRow)
+    assert row.pickup_id == "p3"
+    assert row.reason == "no_route"
+    assert isinstance(row.unserved_count, int)
+    assert row.data_label == "simulated"
