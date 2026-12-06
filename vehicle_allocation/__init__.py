@@ -1,6 +1,7 @@
 """Emergency Mobility Relay — Vehicle Allocation Module."""
 
 from vehicle_allocation.allocation import UnservedRow, run_allocation
+from vehicle_allocation.compare import compare_scenario, write_comparison
 from vehicle_allocation.loaders import (
     SchemaError,
     load_closed_roads,
@@ -39,6 +40,7 @@ __all__ = [
     "UnservedRow",
     "best_hospitals",
     "build_routes",
+    "compare_scenario",
     "load_closed_roads",
     "load_demand",
     "load_graph",
@@ -51,5 +53,6 @@ __all__ = [
     "solve_allocation",
     "strip_closed_roads",
     "travel_min",
+    "write_comparison",
     "write_outputs",
 ]

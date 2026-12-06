@@ -28,6 +28,10 @@ vehicle_allocation/
   allocation.py               run_allocation(scenario, config) → {assignments, routes, unserved,
                               summary}; strips closures on a copy, wires travel + solver + routes,
                               attaches the unserved reason (D9)
+  compare.py                  compare_scenario(scenario, config) → baseline + flood + flood_plain
+                              runs, report stats, per-pickup rows; write_comparison → the three
+                              runs' files + comparison.json / comparison_by_pickup.csv / comparison.md
+  __main__.py                 CLI: uv run python -m vehicle_allocation <scenario_dir> <out_dir>
   outputs.py                  write_outputs(result, out_dir) → assignments.csv, unserved.csv,
                               routes.csv (WKT), routes.geojson, summary.json; AVOID_NOTE wording rule
   routes.py                   build_routes → full trip start→pickup→hospital: node path + (lon, lat)
@@ -60,9 +64,9 @@ Run: `uv sync` once, then `uv run pytest -q` (`uv run pytest -m acceptance` runs
 | 4 | Routes + output layer — node path + geometry, GeoJSON/CSV, `assignments.csv`, `unserved.csv` (3 reasons), summary | ✅ done, commit `a1cde94` |
 | 5 | Acceptance test suite — every PRD §4 criterion as pytest | ✅ done, commit `706fc10` |
 | 6 | Real-data integration — swap toy for `hyderabad_drive.graphml` + real files; clean call for app integrator | ⬜ |
-| 7 | Baseline vs flood + report numbers — same inputs with/without closures, diff, report stats | ⬜ |
+| 7 | Baseline vs flood + report numbers — same inputs with/without closures, diff, report stats | ✅ done (built before Ch6 — the real numbers are one CLI run away once Ch6's files land) |
 
-Dependencies: 0 → 1 → (2, 3) → 4 → 5 → 6 → 7. Chunks 2 and 3 are parallelizable once 1 exists.
+Dependencies: 0 → 1 → (2, 3) → 4 → 5 → (6, 7). Chunks 2 and 3 are parallelizable once 1 exists.
 
 **The user greenlights chunks manually — do not start a chunk without being told which one.**
 
@@ -142,5 +146,7 @@ Format: one row per issue; if unresolved, say what blocks it.
 | 37 | 2026-12-01 | review | `load_scenario` hard-required `reachability_results.csv` (cross-check only) and `closed_roads.csv`, and silently took the first of several `*.graphml` | Fixed: both CSVs optional (absent closures = baseline); more or fewer than one graphml is a `SchemaError` |
 | 38 | 2026-12-01 | review | Routes drew straight chords between nodes; OSM-simplified edges carry a curved `geometry` WKT | Fixed: `build_routes` splices each edge's interior points (shortest parallel arc). Toy has no edge geometry, so toy routes are unchanged |
 | 39 | 2026-12-01 | review | Cleanup: shared `tests/support.py` + `conftest.py` (reverses #30's per-file `_bidir` call; real graph now loads once); toy `n2–n5` shortened to 1000 m so the §4.2 flood detour is not a Dijkstra tie (flood v1 pinned to `n1 n4 n5 n6 n7`); dead `path_distance` removed; solver no longer re-checks value ranges the loaders own; `test_smoke` no longer pins an incidental `AttributeError`; `--strict-markers` on | Done. Test counts are no longer written in docs — run `uv run pytest` |
+| 40 | 2026-12-06 | 7 | Ch7 built **before** Ch6 (user call: teammates' real pickup/demand files not in yet). `compare_scenario` runs baseline, flood and `flood_plain` (PRD §5 weights + vulnerable bonus off — D14's tradeoff) and `write_comparison` emits the report files; CLI added (`python -m vehicle_allocation`) | Toy numbers pinned in `test_compare.py` (77→61 served, p2 newly `no_route`, 30 people cut off). Dry run on the real Sindh graph with **simulated** pickups/demand/closures (25 pickups, 15 vehicles, 4,338 closed edges): 3 runs in ~10 s. Real report numbers still need Ch6's files — then rerun the CLI |
+| 41 | 2026-12-06 | 7 | Counter-intuitive but correct: flood **mean trip time and total route km can drop** vs baseline, because cut-off pickups remove the long trips. Don't "fix" it; the report should read it next to people served | Noted. Also not reported: vehicles stranded by closures (a vehicle that can reach no pickup just shows as unused) — would need a solver-side count |
 
 _(append new rows below; renumber)_

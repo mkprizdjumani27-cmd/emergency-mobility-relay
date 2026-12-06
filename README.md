@@ -29,6 +29,14 @@ write_outputs(run_allocation(replace(scenario, closed_roads=[])), "outputs/basel
 
 Each output directory gets `assignments.csv`, `unserved.csv`, `routes.csv`, `routes.geojson` and `summary.json`.
 
+## Baseline-vs-flood report
+
+```sh
+uv run python -m vehicle_allocation data/toy outputs/toy
+```
+
+This runs the scenario without closures (`baseline/`), with them (`flood/`), and with them but without priority weights (`flood_plain/`). It also writes `comparison.md` (a report section with the headline table, who gets cut off and the priority tradeoff), `comparison_by_pickup.csv` and `comparison.json`.
+
 ## Real road data
 
 The real Hyderabad, Sindh graph is gitignored. Pull it from OpenStreetMap (writes `data/hyderabad/`):

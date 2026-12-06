@@ -113,6 +113,29 @@ Flat object: `total_demand`, `served`, `unserved`, `vehicles_used`,
 distinct `data_label` values present in the run — an aggregate has no single
 label). The same dict is `run_allocation`'s `summary` return value.
 
+## Comparison files (Chunk 7)
+
+Written by `write_comparison(compare_scenario(scenario), out_dir)` or
+`python -m vehicle_allocation <scenario_dir> <out_dir>`:
+
+- `baseline/`, `flood/`, `flood_plain/` — the output files above for each run
+  (baseline = no closures; flood_plain = flood without priority weights or the
+  vulnerable bonus).
+- **`comparison_by_pickup.csv`** — `pickup_id, demand_count, vulnerable_count, priority_weight, baseline_served, flood_served, flood_reason, flood_plain_served, data_label`
+  (`flood_reason` is empty when the pickup is fully served; `data_label` is the demand row's).
+- **`comparison.json`** — per-run numbers under `baseline` / `flood` /
+  `flood_plain` (`total_demand`, `served`, `unserved`, `served_pct`,
+  `vehicles_used`, `vehicles_available`, `vulnerable_served`,
+  `vulnerable_total`, `unserved_by_reason`, `total_route_km`, `mean_trip_min`,
+  `weighted_value`, `optimal`), plus `closed_roads`, `flood_vs_baseline`
+  (differences, `newly_no_route`, `people_cut_off`,
+  `baseline_served_at_cut_off`, `newly_unserved`), `priority_tradeoff`
+  (weighted minus plain on the flood graph; `gaining` / `losing` pickups),
+  `input_labels` (the `data_label` values present per input file, closures
+  included) and `limitations`. `weighted_value` under `flood_plain` uses the
+  unweighted objective, so it is not comparable with the other two runs.
+- **`comparison.md`** — the same numbers as a report section.
+
 ## Wording rule (PRD §7)
 
 Every output describing avoided roads says **"avoiding roads marked closed"** — never "safe routes".

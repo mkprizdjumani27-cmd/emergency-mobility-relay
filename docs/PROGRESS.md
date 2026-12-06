@@ -1,6 +1,6 @@
 # Progress — Vehicle Allocation Module
 
-**Snapshot: 2026-12-01.** Plain-language status for the team. Agent-facing
+**Snapshot: 2026-12-06.** Plain-language status for the team. Agent-facing
 detail (chunk plan, known issues) lives in `AGENT.md`; decisions live in
 `docs/DECISIONS.md`.
 
@@ -8,8 +8,9 @@ detail (chunk plan, known issues) lives in `AGENT.md`; decisions live in
 selection, the vehicle-assignment optimizer, routes, output files, the
 one-call entrypoint and the PRD §4 acceptance suite. One call produces
 `assignments.csv`, `unserved.csv` (with reasons), `routes.geojson` +
-`routes.csv` and `summary.json`. What remains is the full real-data run and
-the baseline-vs-flood report numbers — roughly **a quarter left**.
+`routes.csv` and `summary.json`, and one command produces the
+baseline-vs-flood comparison report. What remains is running it on the
+team's real pickup and demand files.
 
 ## The task
 
@@ -42,7 +43,8 @@ be served and why (PRD §2):
 | Acceptance tests (PRD §4) | **Done** — `uv run pytest -m acceptance` |
 | Real Hyderabad, Sindh road graph | **Done** — 11,709 nodes, 59 hospitals from OpenStreetMap |
 | Full real-data run | Waiting on teammates' pickup and demand files |
-| Baseline-vs-flood report numbers | **Not started** (scheduled last; the entrypoint already runs both modes) |
+| Baseline-vs-flood comparison + report | **Done** — `uv run python -m vehicle_allocation <scenario_dir> <out_dir>` writes both runs, a per-pickup table and `comparison.md`; includes the priority tradeoff (D14) |
+| Real report numbers | Waiting on the same files — then one command |
 
 ## Waiting on others
 
