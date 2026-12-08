@@ -12,7 +12,7 @@ uv run python -m vehicle_allocation data/hyderabad outputs/hyderabad
 | `hospitals.csv` | in | 59 OpenStreetMap hospitals (Muhammad) | `source_derived` |
 | `vehicles.csv` | in — **simulated** | `scripts/make_simulated_vehicles.py`: 20 vehicles, 420 seats. Replace when real fleet data exists. | `simulated` |
 | `pickup_points.csv` | waiting | Zahraa's pickup-point shortlist | |
-| `demand_points.csv` | waiting | people to move per pickup | |
+| `demand_points.csv` | waiting | Simulated until real figures exist: run `uv run scripts/make_simulated_demand.py` once `pickup_points.csv` is in. | `simulated` |
 | `closed_roads.csv` | waiting | Muhammad's flood closures | |
 | `reachability_results.csv` | optional | Muhammad; cross-check only | |
 
