@@ -1,6 +1,6 @@
 # Progress — Vehicle Allocation Module
 
-**Snapshot: 2026-12-06.** Plain-language status for the team. Agent-facing
+**Snapshot: 2026-12-08.** Plain-language status for the team. Agent-facing
 detail (chunk plan, known issues) lives in `AGENT.md`; decisions live in
 `docs/DECISIONS.md`.
 
@@ -41,8 +41,9 @@ be served and why (PRD §2):
 | Output files | **Done** |
 | One-call entrypoint | **Done** — `run_allocation(scenario, config)` + `write_outputs` |
 | Acceptance tests (PRD §4) | **Done** — `uv run pytest -m acceptance` |
-| Real Hyderabad, Sindh road graph | **Done** — 11,709 nodes, 59 hospitals from OpenStreetMap |
-| Full real-data run | Waiting on teammates' pickup and demand files |
+| Real Hyderabad, Sindh road graph + hospitals | **Done** — Muhammad's files in `data/hyderabad/` (11,709 nodes, 59 hospitals) |
+| Fleet | Simulated for now — 20 vehicles, 420 seats, labelled `simulated` |
+| Full real-data run | Waiting on pickup points, demand and closures (see below) |
 | Baseline-vs-flood comparison + report | **Done** — `uv run python -m vehicle_allocation <scenario_dir> <out_dir>` writes both runs, a per-pickup table and `comparison.md`; includes the priority tradeoff (D14) |
 | Real report numbers | Waiting on the same files — then one command |
 
@@ -50,6 +51,7 @@ be served and why (PRD §2):
 
 - **`pickup_points.csv`** for the real scenario — Zahraa's pickup-point review.
 - **Real `demand_points.csv`** — people to move per pickup.
+- **`closed_roads.csv`** — Muhammad's flood closures.
 - **`reachability_results.csv`** — Muhammad's file, format unconfirmed. It is
   optional: the module's own reachability check is authoritative (D12).
 
