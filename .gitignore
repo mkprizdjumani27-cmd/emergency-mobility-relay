@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project-specific ---
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Allocation outputs (regenerate, don't commit)
+outputs/
+
+# osmnx Overpass cache (raw OSM API responses)
+cache/
+
+# Real OSM pulls are regenerable and large; only the toy dataset is committed.
+#   uv run --with 'osmnx>=2' scripts/pull_osm.py
+data/*
+!data/toy/
