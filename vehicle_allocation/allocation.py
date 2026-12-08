@@ -98,6 +98,7 @@ def _summary(solve: SolveResult, scenario: Scenario) -> dict:
         "vehicles_available": len(scenario.vehicles),
         "weighted_value": solve.weighted_value,
         "optimal": solve.optimal,
+        "value_optimal": solve.value_optimal,
         "data_labels": sorted(labels),
     }
 

@@ -1,22 +1,22 @@
-# DECISIONS — open questions to confirm with the lead
+# DECISIONS
 
-From PRD §2. Each has a **proposed default** so work is never blocked; flip the status when the lead answers.
+From PRD §2. All defaults below were approved by the team on 2026-12-08; none are open.
 
 | # | Decision | Proposed default (building to this unless told otherwise) | Status |
 |---|---|---|---|
-| D1 | One trip per vehicle, or multiple? | **One trip per vehicle** — simplest, matches "single-leg trips, no transfer hubs". Multiple trips = stretch goal. | ⬜ pending |
-| D2 | Does the vehicle's drive from its start point to the pickup count? | **Count it in the time tie-breaker only** — not in feasibility or the objective's main term. | ⬜ pending |
-| D3 | Hospital capacity modeling? | **Not modeled** (no data) — stated as a limitation in the report. | ⬜ pending |
-| D7 | Tie-break: strictly lexicographic (never trade a weighted person for time) or blended small ε into the objective? | **Lexicographic** — PRD §2.2 calls it a "tie-breaker"; a blend could sacrifice a person for minutes. Built this way in Ch3, but it is my reading, not a lead ruling. | ⬜ pending |
-| D12 | PRD §1 lists `reachability_results.csv` as an input. Use it at runtime? | **Cross-check only** — the allocator's own NetworkX reachability is authoritative; the file is optional in `load_scenario` and compared in tests. Muhammad's format is still unconfirmed (KNOWN_ISSUES #3/#4). | ⬜ pending |
-| D14 | PRD §5: "show that tradeoff in the results" (weighted vs plain). Where? | **In the Ch7 comparison**: `compare_scenario` adds a `flood_plain` run (`use_priority_weight=False, use_vulnerable_bonus=False`) and reports people served, vulnerable served, and which pickups gain or lose. `run_allocation` itself is unchanged. Built this way; awaiting lead confirmation. | ⬜ pending |
-| D15 | A pickup no vehicle can physically reach (vehicles all in other road components) — which `unserved.csv` reason? | **`insufficient_fleet`** under D9's rule (it received no vehicle). Accurate enough for the flood report; a fourth reason would change the PRD §2.4 enum. | ⬜ pending |
+| D1 | One trip per vehicle, or multiple? | **One trip per vehicle** — simplest, matches "single-leg trips, no transfer hubs". Multiple trips = stretch goal. | ✅ approved 2026-12-08 |
+| D2 | Does the vehicle's drive from its start point to the pickup count? | **Count it in the time tie-breaker only** — not in feasibility or the objective's main term. | ✅ approved 2026-12-08 |
+| D3 | Hospital capacity modeling? | **Not modeled** (no data) — stated as a limitation in the report. | ✅ approved 2026-12-08 |
+| D7 | Tie-break: strictly lexicographic (never trade a weighted person for time) or blended small ε into the objective? | **Lexicographic** — PRD §2.2 calls it a "tie-breaker"; a blend could sacrifice a person for minutes. | ✅ approved 2026-12-08 |
+| D12 | PRD §1 lists `reachability_results.csv` as an input. Use it at runtime? | **Cross-check only** — the allocator's own NetworkX reachability is authoritative; the file is optional in `load_scenario` and compared in tests. Muhammad's format is still unconfirmed (KNOWN_ISSUES #3/#4). | ✅ approved 2026-12-08 |
+| D14 | PRD §5: "show that tradeoff in the results" (weighted vs plain). Where? | **In the Ch7 comparison**: `compare_scenario` adds a `flood_plain` run (`use_priority_weight=False, use_vulnerable_bonus=False`) and reports people served, vulnerable served, and which pickups gain or lose. `run_allocation` itself is unchanged. | ✅ approved 2026-12-08 |
+| D15 | A pickup no vehicle can physically reach (vehicles all in other road components) — which `unserved.csv` reason? | **`insufficient_fleet`** under D9's rule (it received no vehicle). Accurate enough for the flood report; a fourth reason would change the PRD §2.4 enum. | ✅ approved 2026-12-08 |
 
 ## Scope guardrails (settled in the PRD, no need to re-ask)
 
 - No transfer hubs; direct single-leg trips only (PRD note 2).
 - Teammate's hub idea reduced to: priority weight for isolated/urgent zones and vulnerable passengers (PRD §5). Location space/access/flood-safety scoring belongs to Zahraa's pickup-point review.
-- Inputs assume the **longer** PDF version (`demand_points.csv` + `vehicles.csv`). ⬜ worth one confirmation with the lead.
+- Inputs assume the **longer** PDF version (`demand_points.csv` + `vehicles.csv`). ✅ approved 2026-12-08.
 - PRD §2.1 "nearest hospital by time" is computed in metres: speed is uniform per vehicle, so the nearest by metres is the nearest by time for every vehicle (KNOWN_ISSUES #14).
 
 ## Resolved

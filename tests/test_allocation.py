@@ -174,7 +174,7 @@ def test_summary_reports_the_prd_numbers():
     assert s["vehicles_used"] == len(result["assignments"])
     assert s["vehicles_available"] == len(scenario.vehicles)
     # diagnostics for D6 / the report
-    assert isinstance(s["optimal"], bool)
+    assert s["optimal"] is True and s["value_optimal"] is True
     assert s["weighted_value"] > 0
 
 

@@ -51,7 +51,13 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{mode:11} served {s['served']}/{s['total_demand']} ({s['served_pct']}%), "
             f"{s['vehicles_used']}/{s['vehicles_available']} vehicles"
-            + ("" if s["optimal"] else "  [time limit hit: best found, not proven optimal]")
+            + (
+                ""
+                if s["optimal"]
+                else "  [people served proven optimal; trip times best found]"
+                if s["value_optimal"]
+                else "  [time limit hit: best found, raise --time-limit]"
+            )
         )
     print(f"report: {paths['comparison.md']}")
     return 0

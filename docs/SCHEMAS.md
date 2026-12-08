@@ -109,7 +109,7 @@ Exactly one `*.graphml` per scenario directory. Hyderabad, Sindh (D13); pulled b
 ### `summary.json`
 
 Flat object: `total_demand`, `served`, `unserved`, `vehicles_used`,
-`vehicles_available`, `weighted_value`, `optimal`, `data_labels` (the
+`vehicles_available`, `weighted_value`, `optimal`, `value_optimal`, `data_labels` (the
 distinct `data_label` values present in the run — an aggregate has no single
 label). The same dict is `run_allocation`'s `summary` return value.
 
@@ -127,7 +127,7 @@ Written by `write_comparison(compare_scenario(scenario), out_dir)` or
   `flood_plain` (`total_demand`, `served`, `unserved`, `served_pct`,
   `vehicles_used`, `vehicles_available`, `vulnerable_served`,
   `vulnerable_total`, `unserved_by_reason`, `total_route_km`, `mean_trip_min`,
-  `weighted_value`, `optimal`), plus `closed_roads`, `flood_vs_baseline`
+  `weighted_value`, `optimal`, `value_optimal`), plus `closed_roads`, `flood_vs_baseline`
   (differences, `newly_no_route`, `people_cut_off`,
   `baseline_served_at_cut_off`, `newly_unserved`), `priority_tradeoff`
   (weighted minus plain on the flood graph; `gaining` / `losing` pickups),
