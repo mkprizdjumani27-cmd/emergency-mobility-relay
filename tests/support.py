@@ -10,13 +10,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOY = ROOT / "data" / "toy"
-#: Real Hyderabad (Sindh) OSM pull — gitignored; create with scripts/pull_osm.py.
+#: Real Hyderabad (Sindh) road graph + hospitals (committed, see its README).
 REAL_DIR = ROOT / "data" / "hyderabad"
 REAL_GRAPH = REAL_DIR / "hyderabad_drive.graphml"
 
 requires_real_graph = pytest.mark.skipif(
     not REAL_GRAPH.exists(),
-    reason="real graph is gitignored; pull it with: uv run --with 'osmnx>=2' scripts/pull_osm.py",
+    reason="data/hyderabad is missing; restore it or run: uv run --with 'osmnx>=2' scripts/pull_osm.py",
 )
 
 

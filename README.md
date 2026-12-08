@@ -37,15 +37,15 @@ uv run python -m vehicle_allocation data/toy outputs/toy
 
 This runs the scenario without closures (`baseline/`), with them (`flood/`), and with them but without priority weights (`flood_plain/`). It also writes `comparison.md` (a report section with the headline table, who gets cut off and the priority tradeoff), `comparison_by_pickup.csv` and `comparison.json`.
 
-## Real road data
+## Real scenario
 
-The real Hyderabad, Sindh graph is gitignored. Pull it from OpenStreetMap (writes `data/hyderabad/`):
+`data/hyderabad/` holds the real Hyderabad, Sindh inputs: the road graph, 59 hospitals and a simulated fleet. Its README lists which files are still to come. Once they are in:
 
 ```sh
-uv run --with 'osmnx>=2' scripts/pull_osm.py
+uv run python -m vehicle_allocation data/hyderabad outputs/hyderabad
 ```
 
-Real-graph tests skip until it exists.
+`scripts/pull_osm.py` re-pulls the graph and hospitals from OpenStreetMap if a different area is needed.
 
 ## Docs
 

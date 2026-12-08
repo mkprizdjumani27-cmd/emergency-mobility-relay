@@ -234,7 +234,8 @@ outputs/
 # osmnx Overpass cache (raw OSM API responses)
 cache/
 
-# Real OSM pulls are regenerable and large; only the toy dataset is committed.
-#   uv run --with 'osmnx>=2' scripts/pull_osm.py
+# Committed scenarios: the toy and the real Hyderabad, Sindh inputs. Other
+# OSM pulls (uv run --with 'osmnx>=2' scripts/pull_osm.py --out ...) stay local.
 data/*
 !data/toy/
+!data/hyderabad/

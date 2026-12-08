@@ -21,9 +21,10 @@ docs/                         PRD, SCHEMAS.md, DECISIONS.md, PROGRESS.md (plain-
                               humans), team work-distribution PDFs (long = demand_points + vehicles)
 pyproject.toml                networkx, pandas, ortools, pytest — uv-managed (Python 3.12)
 data/toy/                     toy scenario: toy_town.graphml + 6 CSVs + README.md (controlled edge cases)
-data/hyderabad/               REAL OSM pull: hyderabad_drive.graphml + hospitals.csv
-                              [gitignored — regenerate: uv run --with 'osmnx>=2' scripts/pull_osm.py]
+data/hyderabad/               REAL scenario folder (committed): hyderabad_drive.graphml + hospitals.csv
+                              (Muhammad) + simulated vehicles.csv; README lists files still to come
 scripts/pull_osm.py           build-time OSM pull tool (osmnx is not a runtime dependency)
+scripts/make_simulated_vehicles.py  seeded simulated fleet → data/hyderabad/vehicles.csv
 vehicle_allocation/
   allocation.py               run_allocation(scenario, config) → {assignments, routes, unserved,
                               summary}; strips closures on a copy, wires travel + solver + routes,
@@ -48,7 +49,7 @@ vehicle_allocation/
 tests/support.py              shared paths (TOY, REAL_GRAPH), bidir(), read_rows(), requires_real_graph
 tests/conftest.py             session fixtures real_graph / real_hospitals (loaded once)
 tests/test_*.py               one file per layer + test_acceptance.py (PRD §4, marker `acceptance`).
-                              Real-graph tests skip when data/hyderabad is absent.
+                              Real-graph tests run on the committed data/hyderabad.
 ```
 
 Run: `uv sync` once, then `uv run pytest -q` (`uv run pytest -m acceptance` runs the PRD §4 suite alone).
@@ -148,5 +149,8 @@ Format: one row per issue; if unresolved, say what blocks it.
 | 39 | 2026-12-01 | review | Cleanup: shared `tests/support.py` + `conftest.py` (reverses #30's per-file `_bidir` call; real graph now loads once); toy `n2–n5` shortened to 1000 m so the §4.2 flood detour is not a Dijkstra tie (flood v1 pinned to `n1 n4 n5 n6 n7`); dead `path_distance` removed; solver no longer re-checks value ranges the loaders own; `test_smoke` no longer pins an incidental `AttributeError`; `--strict-markers` on | Done. Test counts are no longer written in docs — run `uv run pytest` |
 | 40 | 2026-12-06 | 7 | Ch7 built **before** Ch6 (user call: teammates' real pickup/demand files not in yet). `compare_scenario` runs baseline, flood and `flood_plain` (PRD §5 weights + vulnerable bonus off — D14's tradeoff) and `write_comparison` emits the report files; CLI added (`python -m vehicle_allocation`) | Toy numbers pinned in `test_compare.py` (77→61 served, p2 newly `no_route`, 30 people cut off). Dry run on the real Sindh graph with **simulated** pickups/demand/closures (25 pickups, 15 vehicles, 4,338 closed edges): 3 runs in ~10 s. Real report numbers still need Ch6's files — then rerun the CLI |
 | 41 | 2026-12-06 | 7 | Counter-intuitive but correct: flood **mean trip time and total route km can drop** vs baseline, because cut-off pickups remove the long trips. Don't "fix" it; the report should read it next to people served | Noted. Also not reported: vehicles stranded by closures (a vehicle that can reach no pickup just shows as unused) — would need a solver-side count |
+
+| 42 | 2026-12-08 | 6 | Muhammad delivered `hyderabad_drive.graphml` + `hospitals.csv`. Checked against my own pull: hospitals byte-identical; graph has the same 11,709 nodes / 32,687 edges (only the order inside some attribute lists differs) | His files are now the committed `data/hyderabad/` (was gitignored): everyone runs identical data and the real-graph tests no longer skip. Costs ~12 MB in git. Simulated fleet added (`vehicles.csv`, 20 vehicles / 420 seats, all `simulated`). Still waiting: `pickup_points.csv` (Zahraa), `demand_points.csv`, `closed_roads.csv` (Muhammad) |
+| 43 | 2026-12-08 | 6 | Check run on the real graph with 12 throwaway pickups + the 20 simulated vehicles: baseline and flood hit the 12 s budget without proving optimality (419/484 served) | Not a wrong answer, but if the real scenario does the same, run the CLI with `--time-limit 60` and look into why the proof is slow at this small size |
 
 _(append new rows below; renumber)_
