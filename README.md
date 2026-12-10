@@ -14,6 +14,22 @@ uv run pytest -q                 # all tests
 uv run pytest -m acceptance      # the PRD §4 acceptance suite only
 ```
 
+## Run the web app
+
+The demonstrator has two screens: **1 · Flood Impact & Mobility Map** (roads marked closed, hospitals, pickup points coloured by hospital reachability, vehicle routes) and **2 · Vehicle Allocation & Results** (baseline vs flood, unserved demand with its reason, vulnerable people, data sources and limitations).
+
+```sh
+uv run streamlit run app.py
+```
+
+Without uv: `pip install -r requirements.txt`, then `streamlit run app.py` from the repository root.
+
+Pick the scenario in the sidebar: **Hyderabad, Sindh** (`data/hyderabad/`) or **Toy town** (`data/toy/`, synthetic). If a required input is missing, the app lists which file and who provides it instead of failing. Everything is computed live from the selected folder and cached; it recomputes automatically when a file changes. On the real network the first map load takes about 10 s and the allocation about 40 s (three optimiser runs: baseline, flood, flood without priority weights).
+
+App integration tests: `uv run pytest tests/test_app.py -q`.
+
+This is a planning demonstrator, not an operational emergency-dispatch system: routes avoid roads marked closed in the model and require authority verification.
+
 ## Run a scenario
 
 A scenario directory holds one `*.graphml` road graph plus `pickup_points.csv`, `demand_points.csv`, `vehicles.csv` and `hospitals.csv`. `closed_roads.csv` and `reachability_results.csv` are optional. `data/toy/` is a complete example.

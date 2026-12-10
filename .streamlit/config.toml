@@ -1,0 +1,3 @@
+[client]
+# Hide developer menu items (e.g. "Deploy") for demos.
+toolbarMode = "minimal"
