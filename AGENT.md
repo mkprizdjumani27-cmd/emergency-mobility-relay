@@ -92,7 +92,7 @@ Dependencies: 0 → 1 → (2, 3) → 4 → 5 → (6, 7). Chunks 2 and 3 are para
 
 ## Don't re-litigate
 
-`docs/DECISIONS.md` holds every decision (D1–D15). All were approved by the team on 2026-12-08 — build to them, **don't re-ask**.
+`docs/DECISIONS.md` holds every decision. All listed pending decisions (D1–D3, D7, D12, D14, D15 and the long-PDF inputs) were approved by the team on 2026-12-08; the rest were resolved earlier. Build to them, **don't re-ask**.
 
 ## Skills workflow
 
@@ -154,6 +154,6 @@ Format: one row per issue; if unresolved, say what blocks it.
 | 43 | 2026-12-08 | 6 | Check run on the real graph with 12 throwaway pickups + the 20 simulated vehicles: baseline and flood hit the 12 s budget without proving optimality (419/484 served) | Not a wrong answer, but if the real scenario does the same, run the CLI with `--time-limit 60` and look into why the proof is slow at this small size |
 
 | 44 | 2026-12-08 | 6 | Root cause of #43: **phase 1 proves the best plan in ~0.2 s; phase 2 (the travel-time tie-break) finds its best quickly but needs 12–25 s to prove it** when many plans tie on weighted people (weights 1 / 1.5 / 2). Tried and rejected, none faster: pinning with `>=`, gcd-reduced objective coefficients, `linearization_level=2`, 16 workers, coarser time scale, `symmetry_level=3` | Not a quality problem — the 12 s and 60 s plans are identical. Fixed the reporting: `SolveResult.value_optimal` / `summary.json` `value_optimal` say "people served is proven optimal" separately from `optimal` (tie-break proven too); the CLI and `comparison.md` word the two cases differently. For report runs use `--time-limit 60` to get both proofs |
-| 45 | 2026-12-08 | — | Team approved every decision in `docs/DECISIONS.md` (D1–D3, D7, D12, D14, D15, long-PDF inputs) | Statuses flipped to approved; nothing open |
+| 45 | 2026-12-08 | — | Team approved all listed pending decisions in `docs/DECISIONS.md` (D1–D3, D7, D12, D14, D15, long-PDF inputs) | Statuses flipped to approved; nothing open |
 
 _(append new rows below; renumber)_

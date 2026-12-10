@@ -1,6 +1,6 @@
 # DECISIONS
 
-From PRD §2. All defaults below were approved by the team on 2026-12-08; none are open.
+From PRD §2. All listed pending decisions (D1–D3, D7, D12, D14, D15 and the long-PDF inputs) were approved by the team on 2026-12-08; none are open.
 
 | # | Decision | Proposed default (building to this unless told otherwise) | Status |
 |---|---|---|---|

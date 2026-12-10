@@ -57,7 +57,7 @@ be served and why (PRD §2):
 
 ## Decisions
 
-None open. The team approved all of them on 2026-12-08 (`docs/DECISIONS.md`):
+None open. All listed pending decisions were approved by the team on 2026-12-08 (`docs/DECISIONS.md`):
 D1 (one trip per vehicle), D2 (drive-to-pickup in tie-break only), D3 (no
 hospital capacity), D7 (lexicographic tie-break), D12 (reachability file is a
 cross-check), D14 (weighted-vs-plain tradeoff shown in the report), D15
