@@ -25,6 +25,7 @@ data/hyderabad/               REAL scenario folder (committed): hyderabad_drive.
                               (Muhammad) + simulated vehicles.csv; README lists files still to come
 scripts/pull_osm.py           build-time OSM pull tool (osmnx is not a runtime dependency)
 scripts/make_simulated_vehicles.py  seeded simulated fleet → data/hyderabad/vehicles.csv
+scripts/make_simulated_demand.py    seeded simulated demand for every pickup in a scenario folder
 vehicle_allocation/
   allocation.py               run_allocation(scenario, config) → {assignments, routes, unserved,
                               summary}; strips closures on a copy, wires travel + solver + routes,
