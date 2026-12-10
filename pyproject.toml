@@ -7,6 +7,9 @@ dependencies = [
     "networkx>=3.2",
     "pandas>=2.0",
     "ortools>=9.8",
+    "streamlit>=1.65.0",
+    "folium>=0.20.0",
+    "streamlit-folium>=0.26.2",
 ]
 
 [dependency-groups]
