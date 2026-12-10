@@ -1,0 +1,11 @@
+pickup_id,demand_count,vulnerable_count,priority_weight,data_label
+S-011,50,2,2.0,simulated
+S-014,71,0,1.0,simulated
+S-001,64,1,1.5,simulated
+S-015,67,0,1.0,simulated
+S-005,32,0,2.0,simulated
+S-018,56,1,1.0,simulated
+S-004,35,4,2.0,simulated
+S-019,33,4,1.0,simulated
+S-006,44,0,2.0,simulated
+S-024,33,1,1.0,simulated

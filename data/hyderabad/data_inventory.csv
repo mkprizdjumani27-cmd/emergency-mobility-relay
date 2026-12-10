@@ -1,0 +1,7 @@
+
+file,source,data_label,limitations,owner
+hyderabad_drive.graphml,OpenStreetMap,source_derived,"Drive network within the selected rectangular bounding box; not the complete Hyderabad road network",Muhammad
+hospitals.csv,OpenStreetMap,source_derived,"59 OSM hospital records; may not include every hospital in the city",Muhammad
+vehicles.csv,Simulated dataset,simulated,"20 simulated vehicles with 420 total passenger seats; not verified real fleet availability",Uzain
+road_network_preview.png,Generated from OSM GraphML,source_derived,"Static visual preview of the downloaded road network and hospital locations",Muhammad
+study_area.geojson,Manual bounding box,manual,"Rectangular analysis extent; not an official administrative boundary",Muhammad

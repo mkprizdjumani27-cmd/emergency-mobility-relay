@@ -1,0 +1,41 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Hyderabad Sindh Study Area",
+        "boundary_type": "rectangular_analysis_extent",
+        "data_label": "manual",
+        "source": "pull_osm.py HYDERABAD_SINDH bounding box"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              68.32,
+              25.34
+            ],
+            [
+              68.42,
+              25.34
+            ],
+            [
+              68.42,
+              25.43
+            ],
+            [
+              68.32,
+              25.43
+            ],
+            [
+              68.32,
+              25.34
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
