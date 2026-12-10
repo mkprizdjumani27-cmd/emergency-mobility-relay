@@ -138,9 +138,11 @@ class SolveResult:
 
     ``weighted_value`` is the achieved objective in weight units (the same
     scale the model maximised, divided back out) — reporting/diagnostic.
-    ``optimal`` is False only when a time limit cut something short: the
-    stage-1 optimality proof, or stage 2 (which then falls back to the
-    stage-1 solution, i.e. an honourable-but-missing tie-break).
+    ``value_optimal`` is True when stage 1 proved that no plan serves more
+    (weighted) people. ``optimal`` is True only when the stage-2 travel-time
+    tie-break was proven too; a time limit can leave that proof unfinished
+    (the plan is then the best found — on real graphs usually already the
+    best, KNOWN_ISSUES #43) while ``value_optimal`` still holds.
     """
 
     assignments: list[Assignment]
@@ -150,6 +152,7 @@ class SolveResult:
     vehicles_used: int
     weighted_value: float
     optimal: bool
+    value_optimal: bool
 
 
 @dataclass(frozen=True)
@@ -330,7 +333,7 @@ def solve_allocation(
     pairs = _build_pairs(graph, vehicles, pickup_by_id, travel_by_id, eligible)
     bonus_units = _bonus_units(config)
     chosen: dict[int, int] = {}
-    optimal = True
+    optimal = value_optimal = True
 
     if pairs:
         model = cp_model.CpModel()
@@ -399,7 +402,7 @@ def solve_allocation(
                 f"CP-SAT found no solution within {phase1_budget:g}s "
                 f"(status: {status}); raise SolverConfig.time_limit_s"
             )
-        optimal = status == cp_model.OPTIMAL
+        optimal = value_optimal = status == cp_model.OPTIMAL
         best_units = int(round(solver.ObjectiveValue()))
         chosen = _read_carry(solver, carry)
 
@@ -472,4 +475,5 @@ def solve_allocation(
         vehicles_used=len(assignments),
         weighted_value=weighted / _VALUE_SCALE,
         optimal=optimal,
+        value_optimal=value_optimal,
     )

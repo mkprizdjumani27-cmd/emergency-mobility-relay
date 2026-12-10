@@ -244,6 +244,29 @@ def test_report_markdown_states_numbers_wording_and_limits(toy, tmp_path):
     assert "demand = manual, simulated" in text  # provenance is stated per input
 
 
+def test_report_separates_the_two_optimality_claims(toy, tmp_path):
+    import copy
+
+    _, comp = toy
+    proven = write_comparison(comp, tmp_path / "a")["comparison.md"].read_text(encoding="utf-8")
+    assert "People served is proven optimal in every run" in proven
+    assert "best found" not in proven
+
+    tie_break_cut = copy.copy(comp)
+    tie_break_cut["stats"] = copy.deepcopy(comp["stats"])
+    tie_break_cut["stats"]["flood"]["optimal"] = False
+    text = write_comparison(tie_break_cut, tmp_path / "b")["comparison.md"].read_text(encoding="utf-8")
+    assert "People served is proven optimal in every run" in text
+    assert "trip times are the best found" in text
+
+    value_cut = copy.copy(comp)
+    value_cut["stats"] = copy.deepcopy(tie_break_cut["stats"])
+    value_cut["stats"]["flood"]["value_optimal"] = False
+    text = write_comparison(value_cut, tmp_path / "c")["comparison.md"].read_text(encoding="utf-8")
+    assert "People served is proven optimal" not in text
+    assert "Rerun with a higher --time-limit" in text
+
+
 def test_writing_twice_is_byte_identical(toy, tmp_path):
     _, comp = toy
     a = write_comparison(comp, tmp_path / "a")

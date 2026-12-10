@@ -207,7 +207,7 @@ def test_empty_scenario_returns_an_empty_result():
     result = _solve(nx.DiGraph(), [], [], [], [])
     assert result == SolveResult(
         assignments=[], unserved=[], served=0, total_demand=0,
-        vehicles_used=0, weighted_value=0.0, optimal=True,
+        vehicles_used=0, weighted_value=0.0, optimal=True, value_optimal=True,
     )
 
 
@@ -387,7 +387,7 @@ def test_result_types_and_ordering():
     assert [a.vehicle_id for a in result.assignments] == sorted(
         a.vehicle_id for a in result.assignments
     )
-    assert isinstance(result.optimal, bool) and result.optimal
+    assert result.optimal and result.value_optimal
 
 
 # --- package exports --------------------------------------------------------------
@@ -458,3 +458,32 @@ def test_real_graph_30_pickups_20_vehicles_is_solved_to_optimality(real_graph, r
     assert result.optimal
     assert result.vehicles_used == 20
     assert result.served == sum(v.capacity for v in vehicles)
+
+
+@requires_real_graph
+def test_people_served_is_proven_even_when_the_tie_break_proof_runs_out_of_time(real_graph, real_hospitals):
+    """KNOWN_ISSUES #43: on this instance stage 1 proves the best plan in well
+    under a second, while proving the travel-time tie-break takes 12-25 s. With
+    a short budget the result must still say that people served is optimal."""
+    import random
+
+    from support import REAL_DIR
+    from vehicle_allocation.loaders import load_vehicles
+
+    vehicles = load_vehicles(REAL_DIR / "vehicles.csv", real_graph)
+    stripped = strip_closed_roads(real_graph, [])
+    rnd = random.Random(1)
+    core = sorted(max(nx.strongly_connected_components(real_graph), key=len))
+    pickups = [_p(f"pk_{i:02d}", n) for i, n in enumerate(rnd.sample(core, 12), 1)]
+    demand = [
+        _d(p.pickup_id, rnd.randint(10, 60), vulnerable=rnd.randint(0, 6), weight=rnd.choice([1.0, 1.5, 2.0]))
+        for p in pickups
+    ]
+    travels = best_hospitals(stripped, pickups, real_hospitals)
+
+    result = _solve(stripped, pickups, travels, demand, vehicles, time_limit_s=3.0)
+
+    assert result.value_optimal
+    assert result.served == 419
+    assert result.weighted_value == pytest.approx(576.5)
+

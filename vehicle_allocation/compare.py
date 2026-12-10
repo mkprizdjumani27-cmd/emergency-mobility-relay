@@ -90,6 +90,7 @@ def _mode_stats(result: dict, scenario: Scenario) -> dict:
         "mean_trip_min": round(sum(times) / len(times), 2) if times else 0.0,
         "weighted_value": summary["weighted_value"],
         "optimal": summary["optimal"],
+        "value_optimal": summary["value_optimal"],
     }
 
 
@@ -282,8 +283,19 @@ def _markdown(comparison: dict) -> str:
         )
         + "."
     )
-    if not (base["optimal"] and flood["optimal"] and plain["optimal"]):
-        lines.append("- At least one run hit the solver time limit; its plan is the best found, not proven optimal.")
+    runs = (base, flood, plain)
+    if all(r["value_optimal"] for r in runs):
+        lines.append("- People served is proven optimal in every run: no plan serves more (weighted) people.")
+        if not all(r["optimal"] for r in runs):
+            lines.append(
+                "- In at least one run the solver time limit ended the search for the shortest total "
+                "travel time among those plans; trip times are the best found."
+            )
+    else:
+        lines.append(
+            "- At least one run hit the solver time limit before proving that no plan serves more "
+            "people; its plan is the best found. Rerun with a higher --time-limit."
+        )
     lines += [f"- {text}" for text in stats["limitations"]]
     return "\n".join(lines) + "\n"
 
