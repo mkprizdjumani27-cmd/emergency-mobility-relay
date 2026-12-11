@@ -226,9 +226,17 @@ def test_priority_weight_trades_people_for_urgency():
     demand = [_d("A", 5, weight=5.0), _d("B", 5)]
     vehicles = [_v("v1", "s1", 4), _v("v2", "s2", 3)]
 
-    weighted = _solve(g, pickups, travels, demand, vehicles)
-    # 5 urgent people (25) beat 7 plain people: A full, B left behind — the
-    # tradeoff PRD §5 says the results must show.
+    # D16 (default): people first. All 7 seats are used, and the priority
+    # weight decides who gets them: the 4-seater goes to urgent A (value 23)
+    # although the other pairing has the shorter drives.
+    default = _solve(g, pickups, travels, demand, vehicles)
+    assert default.served == 7
+    assert _served_by_pickup(default) == {"A": 4, "B": 3}
+    assert default.weighted_value == pytest.approx(23.0)
+
+    # people_first=False: weighted value alone decides. 5 urgent people (25)
+    # beat 7 plain people: A full, B left behind.
+    weighted = _solve(g, pickups, travels, demand, vehicles, people_first=False)
     assert _served_by_pickup(weighted) == {"A": 5}
     assert weighted.weighted_value == pytest.approx(25.0)
     assert _unserved_by_id(weighted)["B"].unserved_count == 5
@@ -439,7 +447,7 @@ def test_real_graph_solves_end_to_end(real_graph, real_hospitals):
 @requires_real_graph
 def test_real_graph_30_pickups_20_vehicles_is_solved_to_optimality(real_graph, real_hospitals):
     """D11 guard: with demand far above fleet capacity, every vehicle that can
-    reach a pickup must be used, and the plan must be proven optimal."""
+    reach a pickup must be used, and people served must be proven optimal."""
     import random
 
     stripped = strip_closed_roads(real_graph, [])
@@ -455,16 +463,19 @@ def test_real_graph_30_pickups_20_vehicles_is_solved_to_optimality(real_graph, r
     result = solve_allocation(stripped, pickups, travels, demand, vehicles)
 
     assert any(t.hospital_id for t in travels)
-    assert result.optimal
+    # value_optimal, not optimal: how long the travel-time tie-break proof
+    # takes depends on the machine (KNOWN_ISSUES #43/#44)
+    assert result.value_optimal
     assert result.vehicles_used == 20
     assert result.served == sum(v.capacity for v in vehicles)
 
 
 @requires_real_graph
 def test_people_served_is_proven_even_when_the_tie_break_proof_runs_out_of_time(real_graph, real_hospitals):
-    """KNOWN_ISSUES #43: on this instance stage 1 proves the best plan in well
-    under a second, while proving the travel-time tie-break takes 12-25 s. With
-    a short budget the result must still say that people served is optimal."""
+    """KNOWN_ISSUES #43: the people and priority stages are proven in well
+    under a second each, while proving the travel-time tie-break can take much
+    longer. With a short budget the result must still say that people served
+    is optimal."""
     import random
 
     from support import REAL_DIR
@@ -484,6 +495,6 @@ def test_people_served_is_proven_even_when_the_tie_break_proof_runs_out_of_time(
     result = _solve(stripped, pickups, travels, demand, vehicles, time_limit_s=3.0)
 
     assert result.value_optimal
-    assert result.served == 419
-    assert result.weighted_value == pytest.approx(576.5)
+    assert result.served == 420  # every seat used (D16)
+    assert result.weighted_value == pytest.approx(574.0)
 

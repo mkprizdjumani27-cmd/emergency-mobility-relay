@@ -38,8 +38,8 @@ vehicle_allocation/
                               routes.csv (WKT), routes.geojson, summary.json; AVOID_NOTE wording rule
   routes.py                   build_routes → full trip start→pickup→hospital: node path + (lon, lat)
                               geometry (follows OSM edge curves); edge-by-edge closed-road guard
-  solver.py                   solve_allocation → two-phase lexicographic CP-SAT (weighted people →
-                              min trip time), 8 workers + greedy/phase-1 hints (D11)
+  solver.py                   solve_allocation → three-stage lexicographic CP-SAT (people served →
+                              priority-weighted value → min trip time, D16), 8 workers + hints (D11)
   models.py                   dataclasses (Vehicle, Pickup, Demand, Hospital, ClosedRoad, Scenario, ...)
   loaders.py                  validating loaders → dataclasses; SchemaError on any contract breach;
                               CSVs read as text (ids verbatim); lat/lon snap ≤ 500 m; load_graph
@@ -156,5 +156,9 @@ Format: one row per issue; if unresolved, say what blocks it.
 
 | 44 | 2026-12-08 | 6 | Root cause of #43: **phase 1 proves the best plan in ~0.2 s; phase 2 (the travel-time tie-break) finds its best quickly but needs 12–25 s to prove it** when many plans tie on weighted people (weights 1 / 1.5 / 2). Tried and rejected, none faster: pinning with `>=`, gcd-reduced objective coefficients, `linearization_level=2`, 16 workers, coarser time scale, `symmetry_level=3` | Not a quality problem — the 12 s and 60 s plans are identical. Fixed the reporting: `SolveResult.value_optimal` / `summary.json` `value_optimal` say "people served is proven optimal" separately from `optimal` (tie-break proven too); the CLI and `comparison.md` word the two cases differently. For report runs use `--time-limit 60` to get both proofs |
 | 45 | 2026-12-08 | — | Team approved all listed pending decisions in `docs/DECISIONS.md` (D1–D3, D7, D12, D14, D15, long-PDF inputs) | Statuses flipped to approved; nothing open |
+
+| 46 | 2026-12-11 | 6 | First real run (10 pickups from Zahraa, 485 simulated people, 20 simulated vehicles / 420 seats, 1 closure): the weighted objective served **417** while the unweighted run served **420** — priority weights were costing 3 people. Lead ruling: total people served is the primary objective | Fixed (D16): stage 1 maximises people, stage 2 the weighted value among those plans, stage 3 trip time. Real run now serves 420 in every mode, all proofs done inside the default 12 s. `people_first=False` keeps the old behaviour. `value_optimal` now means "people and priority stages both proven" |
+| 47 | 2026-12-11 | 6 | On the real scenario **baseline and flood are identical**: the single Link Road underpass closure is not on any route the plan drives, and no pickup is cut off | Not a bug. For the report to show flood impact, the scenario needs closures that sit on used routes or isolate a pickup — Muhammad/Ayari's call |
+| 48 | 2026-12-11 | 6 | Lead reported "a remaining failing solver test"; nothing fails here on `main`. The one machine-dependent assert was `result.optimal` in the 30×20 real-graph test (tie-break proof speed varies by CPU, #44) | Now asserts `value_optimal`. If a test still fails on a teammate's machine, get the test name and output |
 
 _(append new rows below; renumber)_

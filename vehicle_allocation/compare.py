@@ -285,7 +285,10 @@ def _markdown(comparison: dict) -> str:
     )
     runs = (base, flood, plain)
     if all(r["value_optimal"] for r in runs):
-        lines.append("- People served is proven optimal in every run: no plan serves more (weighted) people.")
+        lines.append(
+            "- People served is proven optimal in every run: no plan serves more people, and among "
+            "those plans none has a higher priority value."
+        )
         if not all(r["optimal"] for r in runs):
             lines.append(
                 "- In at least one run the solver time limit ended the search for the shortest total "

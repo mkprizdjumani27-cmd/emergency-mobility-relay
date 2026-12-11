@@ -6,15 +6,16 @@ priority columns, between the travel layer and the output layer.
 
 Design decisions:
 
-* **Two-phase lexicographic solve, never an epsilon blend.** Phase 1
-  maximizes weighted people served; phase 2 re-solves with that optimum
-  pinned and minimises total trip time. A blend could trade one weighted
-  person for minutes; "tie-breaker" (PRD §2.2) means a person always wins
-  (D7). Time budgets:
-  phase 1 gets at most 70% of ``time_limit_s``, phase 2 the remainder
-  (carrying phase 1's unused time forward), so the tie-break always has a
-  real budget instead of whatever phase 1 happened to leave behind.
-  ``time_limit_s`` therefore bounds the *whole* solve (D6: default 12 s).
+* **Three-stage lexicographic solve, never an epsilon blend.** Stage 1
+  maximizes the number of people served (D16: the team's primary goal).
+  Stage 2 pins that count and maximizes the PRD §5 weighted value, so
+  priority weights and vulnerable passengers decide *who* gets the seats,
+  never *how many* seats are used. Stage 3 pins both and minimises total
+  trip time (D2, D7). ``people_first=False`` drops stage 1 and returns to the
+  earlier behaviour, where weighted value alone decides and a high-priority
+  pickup can cost total people served. Time budgets: every stage but the
+  last gets at most 70% of the time still left, the last gets the remainder,
+  so ``time_limit_s`` bounds the *whole* solve (D6: default 12 s).
 * **Vulnerable seats count double** (D5). Value of one
   passenger = pickup's ``priority_weight``; each *vulnerable* passenger earns
   one extra ``priority_weight`` (``vulnerable_bonus``, default 1.0 ->
@@ -92,10 +93,12 @@ class SolverConfig:
     regardless of these flags. The flags are orthogonal knobs on top —
     ``use_priority_weight=False`` ignores the weight column (every pickup
     counts 1.0) while still honouring the vulnerable bonus, and vice versa.
-    ``use_time_tiebreak=False`` drops stage 2 (PRD §2.2 mandates
-    the tie-break, so the default is on).
+    ``use_time_tiebreak=False`` drops the time stage (PRD §2.2 mandates
+    the tie-break, so the default is on). ``people_first`` (D16) makes total
+    people served the first objective, ahead of the weighted value.
     """
 
+    people_first: bool = True
     use_priority_weight: bool = True
     use_vulnerable_bonus: bool = True
     vulnerable_bonus: float = 1.0
@@ -138,11 +141,12 @@ class SolveResult:
 
     ``weighted_value`` is the achieved objective in weight units (the same
     scale the model maximised, divided back out) — reporting/diagnostic.
-    ``value_optimal`` is True when stage 1 proved that no plan serves more
-    (weighted) people. ``optimal`` is True only when the stage-2 travel-time
-    tie-break was proven too; a time limit can leave that proof unfinished
-    (the plan is then the best found — on real graphs usually already the
-    best, KNOWN_ISSUES #43) while ``value_optimal`` still holds.
+    ``value_optimal`` is True when the people and priority stages were both
+    proven: no plan serves more people, and among those none has a higher
+    weighted value. ``optimal`` is True only when the travel-time tie-break
+    was proven too; a time limit can leave that proof unfinished (the plan is
+    then the best found — on real graphs usually already the best,
+    KNOWN_ISSUES #43) while ``value_optimal`` still holds.
     """
 
     assignments: list[Assignment]
@@ -383,51 +387,53 @@ def solve_allocation(
 
         add_hints(_greedy_hint(pairs, vehicles, eligible))
 
-        # Stage 1 objective: weighted people served (value = w x passengers
-        # + one extra w per vulnerable passenger), in _VALUE_SCALE units.
-        objective = sum(
+        # Lexicographic stages, each solved with the earlier optima pinned:
+        # people served (D16) -> weighted value (PRD §5) -> total trip time (D2).
+        value = sum(
             _value_units(eligible[pid], config, served[pid], vulnerable[pid], bonus_units)
             for pid in sorted(served)
         )
-        model.maximize(objective)
-
-        # Phase 1 may spend at most 70% of the budget so the stage-2
-        # tie-break always gets a real share (>= 30%) instead of leftovers.
-        started = time.monotonic()
-        phase1_budget = config.time_limit_s * 0.7
-        solver = _new_solver(phase1_budget)
-        status = solver.solve(model)
-        if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            raise RuntimeError(
-                f"CP-SAT found no solution within {phase1_budget:g}s "
-                f"(status: {status}); raise SolverConfig.time_limit_s"
-            )
-        optimal = value_optimal = status == cp_model.OPTIMAL
-        best_units = int(round(solver.ObjectiveValue()))
-        chosen = _read_carry(solver, carry)
-
-        # Stage 2: pin the stage-1 optimum, minimise total trip time (D2).
+        stages: list[tuple[str, object, bool]] = []  # (name, expression, maximise?)
+        if config.people_first:
+            stages.append(("people", sum(served.values()), True))
+        stages.append(("value", value, True))
         if config.use_time_tiebreak:
-            # phase 1's exact solution is feasible for phase 2
-            model.clear_hints()
-            for var in (*assign.values(), *carry.values(), *served.values(), *vulnerable.values()):
-                model.add_hint(var, solver.value(var))
-            model.add(objective == best_units)
-            model.clear_objective()
-            model.minimize(
-                sum(
-                    int(round(pr.minutes * _TIME_SCALE)) * assign[i]
-                    for i, pr in enumerate(pairs)
-                )
+            minutes = sum(
+                int(round(pr.minutes * _TIME_SCALE)) * assign[i] for i, pr in enumerate(pairs)
             )
+            stages.append(("time", minutes, False))
+
+        started = time.monotonic()
+        proven: dict[str, bool] = {}
+        for n, (name, expr, maximise) in enumerate(stages):
+            # Every stage but the last may spend at most 70% of what is left,
+            # so later stages always get a real share instead of leftovers.
             remaining = max(0.1, config.time_limit_s - (time.monotonic() - started))
-            solver2 = _new_solver(remaining)
-            status2 = solver2.solve(model)
-            if status2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-                chosen = _read_carry(solver2, carry)
-                optimal = optimal and status2 == cp_model.OPTIMAL
+            budget = remaining if n == len(stages) - 1 else remaining * 0.7
+            if maximise:
+                model.maximize(expr)
             else:
-                optimal = False  # kept the phase-1 solution; time ran out
+                model.minimize(expr)
+            solver = _new_solver(budget)
+            status = solver.solve(model)
+            if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+                if n == 0:
+                    raise RuntimeError(
+                        f"CP-SAT found no solution within {budget:g}s "
+                        f"(status: {status}); raise SolverConfig.time_limit_s"
+                    )
+                break  # time ran out: keep the previous stage's plan
+            proven[name] = status == cp_model.OPTIMAL
+            chosen = _read_carry(solver, carry)
+            if n < len(stages) - 1:
+                # this stage's plan is feasible for the next one: pin and hint
+                model.add(expr == int(round(solver.objective_value)))
+                model.clear_objective()
+                model.clear_hints()
+                for var in (*assign.values(), *carry.values(), *served.values(), *vulnerable.values()):
+                    model.add_hint(var, solver.value(var))
+        optimal = all(proven.get(name, False) for name, _, _ in stages)
+        value_optimal = all(proven.get(name, False) for name, _, _ in stages if name != "time")
 
     # --- extract -----------------------------------------------------------
     served_by_pid: dict[str, int] = {pid: 0 for pid in eligible}
