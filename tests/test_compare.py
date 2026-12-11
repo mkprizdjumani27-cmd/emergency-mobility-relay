@@ -16,6 +16,7 @@ from support import TOY, bidir, read_rows
 from vehicle_allocation import compare_scenario, load_scenario, write_comparison
 from vehicle_allocation.__main__ import main
 from vehicle_allocation.compare import BY_PICKUP_HEADER
+from vehicle_allocation.solver import SolverConfig
 from vehicle_allocation.models import ClosedRoad, Demand, Hospital, Pickup, Scenario, Vehicle
 
 
@@ -28,8 +29,10 @@ def toy():
 def _tradeoff_scenario() -> Scenario:
     """v1 (4 seats) sits next to B, v2 (3 seats) next to A; A is urgent (weight 5).
 
-    Weighted: both vehicles go to A (5 people, value 25) and B gets nobody.
-    Plain: each takes its near pickup — 7 people, A only partly served.
+    Both plans serve all 7 seats (people come first, D16). With priority
+    weights the bigger vehicle goes to A (A 4, B 3); without them each takes
+    its near pickup (A 3, B 4). With ``people_first=False`` both vehicles go
+    to A: 5 people, value 25, and B gets nobody.
     """
     g = bidir(
         ("s1", "pb", 100.0), ("s2", "pa", 100.0),
@@ -181,25 +184,36 @@ def test_closure_that_cuts_a_pickup_off_from_every_vehicle_is_flagged(tmp_path):
 # --- PRD §5: the priority tradeoff ----------------------------------------------
 
 
-def test_priority_tradeoff_shows_who_gains_and_who_is_left_behind():
+def test_priority_moves_seats_but_never_costs_people():
     comp = compare_scenario(_tradeoff_scenario())
     stats = comp["stats"]
-    assert stats["flood"]["served"] == 5
-    assert stats["flood_plain"]["served"] == 7
+    assert stats["flood"]["served"] == stats["flood_plain"]["served"] == 7
+    trade = stats["priority_tradeoff"]
+    assert trade["served"] == 0  # D16: weighting never reduces people served ...
+    assert trade["vulnerable_served"] == 0  # (A's two vulnerable ride either way)
+    assert trade["gaining"] == ["A"]  # ... it moves a seat to the urgent pickup
+    assert trade["losing"] == ["B"]
+    rows = {r["pickup_id"]: r for r in comp["pickups"]}
+    assert (rows["A"]["flood_served"], rows["A"]["flood_plain_served"]) == (4, 3)
+    assert (rows["B"]["flood_served"], rows["B"]["flood_plain_served"]) == (3, 4)
+
+
+def test_weighted_first_mode_shows_who_is_left_behind():
+    comp = compare_scenario(_tradeoff_scenario(), SolverConfig(people_first=False))
+    stats = comp["stats"]
+    assert (stats["flood"]["served"], stats["flood_plain"]["served"]) == (5, 7)
     trade = stats["priority_tradeoff"]
     assert trade["served"] == -2  # weighting costs two people overall ...
-    assert trade["vulnerable_served"] == 0  # (A's two vulnerable ride either way)
     assert trade["gaining"] == ["A"]  # ... to fully serve the urgent pickup
     assert trade["losing"] == ["B"]
     rows = {r["pickup_id"]: r for r in comp["pickups"]}
-    assert (rows["A"]["flood_served"], rows["A"]["flood_plain_served"]) == (5, 3)
-    assert (rows["B"]["flood_served"], rows["B"]["flood_plain_served"]) == (0, 4)
+    assert (rows["A"]["flood_served"], rows["B"]["flood_served"]) == (5, 0)
 
 
 def test_report_markdown_spells_out_the_tradeoff(tmp_path):
     comp = compare_scenario(_tradeoff_scenario())
     text = write_comparison(comp, tmp_path)["comparison.md"].read_text(encoding="utf-8")
-    assert "serves 5 people (2 vulnerable); without them it serves 7 (2 vulnerable)" in text
+    assert "serves 7 people (2 vulnerable); without them it serves 7 (2 vulnerable)" in text
     assert "gain from prioritising: A" in text
     assert "fewer seats: B" in text
 

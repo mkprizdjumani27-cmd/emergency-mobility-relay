@@ -494,3 +494,43 @@ def test_real_graph_full_pipeline(tmp_path, real_graph, real_hospitals):
     flood_sum = _summary(flood_out)
     assert flood_sum["served"] > 0
     assert flood_sum["served"] + flood_sum["unserved"] == flood_sum["total_demand"] == 40
+
+
+# --- the committed real scenario (data/hyderabad) -------------------------------
+
+
+@requires_real_graph
+def test_real_hyderabad_scenario_meets_the_prd_criteria(tmp_path):
+    """The team's real inputs, end to end: capacity (§4.1), closed roads (§4.2),
+    and served + unserved adding up to demand (§4.4), in both modes."""
+    from support import REAL_DIR
+    from vehicle_allocation.solver import SolverConfig
+
+    if not (REAL_DIR / "pickup_points.csv").exists():
+        pytest.skip("real scenario inputs are not complete")
+    scenario = load_scenario(REAL_DIR)
+    closed = {frozenset((r.u, r.v)) for r in scenario.closed_roads}
+    capacity = {r["vehicle_id"]: int(r["capacity"]) for r in read_rows(REAL_DIR / "vehicles.csv")}
+    demand = {r["pickup_id"]: int(r["demand_count"]) for r in read_rows(REAL_DIR / "demand_points.csv")}
+    seats = sum(capacity.values())
+
+    for mode, run in (("baseline", replace(scenario, closed_roads=[])), ("flood", scenario)):
+        out = tmp_path / mode
+        write_outputs(run_allocation(run, SolverConfig(time_limit_s=6.0)), out)
+        rows = read_rows(out / "assignments.csv")
+        assert rows, f"{mode}: no assignments"
+        assert len({r["vehicle_id"] for r in rows}) == len(rows), f"{mode}: a vehicle has two trips"
+        served: dict[str, int] = {}
+        for r in rows:
+            assert 1 <= int(r["passengers"]) <= capacity[r["vehicle_id"]], f"{mode}: {r}"
+            served[r["pickup_id"]] = served.get(r["pickup_id"], 0) + int(r["passengers"])
+        unserved = {r["pickup_id"]: int(r["unserved_count"]) for r in read_rows(out / "unserved.csv")}
+        for pid, count in demand.items():
+            assert served.get(pid, 0) + unserved.get(pid, 0) == count, f"{mode}: {pid}"
+        summary = _summary(out)
+        assert summary["served"] == sum(served.values()) <= seats
+        assert summary["served"] + summary["unserved"] == sum(demand.values())
+        assert summary["value_optimal"], f"{mode}: people served not proven optimal"
+        if mode == "flood":
+            assert not (_route_hops(out) & closed), "flood route drives a closed road"
+
