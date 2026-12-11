@@ -161,4 +161,6 @@ Format: one row per issue; if unresolved, say what blocks it.
 | 47 | 2026-12-11 | 6 | On the real scenario **baseline and flood are identical**: the single Link Road underpass closure is not on any route the plan drives, and no pickup is cut off | Not a bug. For the report to show flood impact, the scenario needs closures that sit on used routes or isolate a pickup — Muhammad/Ayari's call |
 | 48 | 2026-12-11 | 6 | Lead reported "a remaining failing solver test"; nothing fails here on `main`. The one machine-dependent assert was `result.optimal` in the 30×20 real-graph test (tie-break proof speed varies by CPU, #44) | Now asserts `value_optimal`. If a test still fails on a teammate's machine, get the test name and output |
 
+| 49 | 2026-12-11 | 6 | The failing test from #48 was `test_people_served_is_proven_even_when_the_tie_break_proof_runs_out_of_time`: on the lead's machine the 3 s budget ran out before a proof stage finished (420 served was still right). Reproduced here on one CPU core (`taskset -c 0`): fails about 1 run in 3 | Test issue, not a solver issue. Rewritten without a tight budget (tie-break off, 120 s cap, ends when proven) and renamed; the real-scenario acceptance test no longer asserts a proof flag. Rule: never assert `optimal` / `value_optimal` under a short time limit |
+
 _(append new rows below; renumber)_
