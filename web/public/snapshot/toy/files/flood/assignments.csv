@@ -1,0 +1,4 @@
+vehicle_id,pickup_id,hospital_id,passengers,capacity,est_travel_min,data_label
+v1,p1,h1,40,40,7.60,simulated
+v3,p4,h2,20,20,11.28,manual
+v4,p5,h1,1,2,0.70,manual

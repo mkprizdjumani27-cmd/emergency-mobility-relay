@@ -239,3 +239,7 @@ cache/
 data/*
 !data/toy/
 !data/hyderabad/
+
+# demo video build (frames, intermediate clips) and raw team sheet
+brag-output/
+content/
