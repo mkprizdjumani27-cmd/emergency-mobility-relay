@@ -1,0 +1,836 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T11:47:44Z",
+  "title": "Design System: Emergency Mobility Relay",
+  "extensions": {
+    "colorMeta": {
+      "indigo-950": {
+        "role": "primary",
+        "displayName": "Night Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-900": {
+        "role": "primary",
+        "displayName": "Raised Night Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-800": {
+        "role": "primary",
+        "displayName": "Deep Dye Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-700": {
+        "role": "primary",
+        "displayName": "Ajrak Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-600": {
+        "role": "primary",
+        "displayName": "Focus Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-400": {
+        "role": "primary",
+        "displayName": "Faded Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-200": {
+        "role": "primary",
+        "displayName": "Resist-Dot Indigo",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-100": {
+        "role": "primary",
+        "displayName": "Served Wash",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "indigo-50": {
+        "role": "primary",
+        "displayName": "Indigo Mist",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#303c85",
+          "#4251a3",
+          "#8790c6",
+          "#c7cce6",
+          "#e2e5f3",
+          "#f0f1f8"
+        ]
+      },
+      "madder-700": {
+        "role": "secondary",
+        "displayName": "Deep Madder",
+        "tonalRamp": [
+          "#1f0001",
+          "#490808",
+          "#8a2420",
+          "#a6302b",
+          "#cf564c",
+          "#ea8479",
+          "#ebc3be",
+          "#f7e3e0"
+        ]
+      },
+      "madder-600": {
+        "role": "secondary",
+        "displayName": "Madder Red",
+        "tonalRamp": [
+          "#1f0001",
+          "#490808",
+          "#8a2420",
+          "#a6302b",
+          "#cf564c",
+          "#ea8479",
+          "#ebc3be",
+          "#f7e3e0"
+        ],
+        "canonical": "oklch(48.9% 0.155 27.0)"
+      },
+      "madder-200": {
+        "role": "secondary",
+        "displayName": "Madder Border",
+        "tonalRamp": [
+          "#1f0001",
+          "#490808",
+          "#8a2420",
+          "#a6302b",
+          "#cf564c",
+          "#ea8479",
+          "#ebc3be",
+          "#f7e3e0"
+        ]
+      },
+      "madder-100": {
+        "role": "secondary",
+        "displayName": "Madder Wash",
+        "tonalRamp": [
+          "#1f0001",
+          "#490808",
+          "#8a2420",
+          "#a6302b",
+          "#cf564c",
+          "#ea8479",
+          "#ebc3be",
+          "#f7e3e0"
+        ]
+      },
+      "haldi-700": {
+        "role": "tertiary",
+        "displayName": "Deep Haldi",
+        "tonalRamp": [
+          "#160700",
+          "#391e00",
+          "#7a5008",
+          "#c08a2a",
+          "#c99d57",
+          "#e6c391",
+          "#ecd7aa",
+          "#f7eedb"
+        ]
+      },
+      "haldi-500": {
+        "role": "tertiary",
+        "displayName": "Haldi",
+        "tonalRamp": [
+          "#160700",
+          "#391e00",
+          "#7a5008",
+          "#c08a2a",
+          "#c99d57",
+          "#e6c391",
+          "#ecd7aa",
+          "#f7eedb"
+        ],
+        "canonical": "oklch(67.1% 0.125 77.2)"
+      },
+      "haldi-200": {
+        "role": "tertiary",
+        "displayName": "Haldi Border",
+        "tonalRamp": [
+          "#160700",
+          "#391e00",
+          "#7a5008",
+          "#c08a2a",
+          "#c99d57",
+          "#e6c391",
+          "#ecd7aa",
+          "#f7eedb"
+        ]
+      },
+      "haldi-100": {
+        "role": "tertiary",
+        "displayName": "Haldi Wash",
+        "tonalRamp": [
+          "#160700",
+          "#391e00",
+          "#7a5008",
+          "#c08a2a",
+          "#c99d57",
+          "#e6c391",
+          "#ecd7aa",
+          "#f7eedb"
+        ]
+      },
+      "ink-900": {
+        "role": "neutral",
+        "displayName": "Strong Ink",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "ink-700": {
+        "role": "neutral",
+        "displayName": "Body Ink",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "ink-500": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "ink-400": {
+        "role": "neutral",
+        "displayName": "Quiet Ink",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "n-300": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "n-200": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "n-100": {
+        "role": "neutral",
+        "displayName": "Resist Ground",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "n-50": {
+        "role": "neutral",
+        "displayName": "Sunk Sheet",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "tonalRamp": [
+          "#141729",
+          "#2a2e44",
+          "#50556f",
+          "#646985",
+          "#cacddb",
+          "#e0e2ec",
+          "#f3f4f8",
+          "#f8f9fc",
+          "#ffffff"
+        ]
+      },
+      "rail-text": {
+        "role": "neutral",
+        "displayName": "Rail Text",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#4251a3",
+          "#8790c6",
+          "#a7add3",
+          "#c7cce6",
+          "#e8eaf6"
+        ]
+      },
+      "rail-muted": {
+        "role": "neutral",
+        "displayName": "Rail Muted",
+        "tonalRamp": [
+          "#11163a",
+          "#1a2152",
+          "#252e68",
+          "#4251a3",
+          "#8790c6",
+          "#a7add3",
+          "#c7cce6",
+          "#e8eaf6"
+        ]
+      },
+      "map-ground": {
+        "role": "neutral",
+        "displayName": "Map Ground",
+        "tonalRamp": [
+          "#303c85",
+          "#4251a3",
+          "#5f6ab0",
+          "#8d96cc",
+          "#b9bfe0",
+          "#d6dcef",
+          "#eef0f6",
+          "#f1f2f7"
+        ]
+      },
+      "map-water": {
+        "role": "neutral",
+        "displayName": "Map Water",
+        "tonalRamp": [
+          "#303c85",
+          "#4251a3",
+          "#5f6ab0",
+          "#8d96cc",
+          "#b9bfe0",
+          "#d6dcef",
+          "#eef0f6",
+          "#f1f2f7"
+        ]
+      },
+      "map-road-major": {
+        "role": "neutral",
+        "displayName": "Major Road",
+        "tonalRamp": [
+          "#303c85",
+          "#4251a3",
+          "#5f6ab0",
+          "#8d96cc",
+          "#b9bfe0",
+          "#d6dcef",
+          "#eef0f6",
+          "#f1f2f7"
+        ]
+      },
+      "map-road-mid": {
+        "role": "neutral",
+        "displayName": "Mid Road",
+        "tonalRamp": [
+          "#303c85",
+          "#4251a3",
+          "#5f6ab0",
+          "#8d96cc",
+          "#b9bfe0",
+          "#d6dcef",
+          "#eef0f6",
+          "#f1f2f7"
+        ]
+      },
+      "map-road-minor": {
+        "role": "neutral",
+        "displayName": "Minor Road",
+        "tonalRamp": [
+          "#303c85",
+          "#4251a3",
+          "#5f6ab0",
+          "#8d96cc",
+          "#b9bfe0",
+          "#d6dcef",
+          "#eef0f6",
+          "#f1f2f7"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Masthead question or screen title; one per page."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The one repeatable sentence in the lead panel."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Key-figure values; block counts use the same face at 650 22px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads between panels."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel heads."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running copy and UI text."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Tables and dense secondary copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Figure labels, notes, keys and dateline rows."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Button labels."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Pickup, vehicle and hospital identifiers; nav numbers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 1px 2px rgba(17, 22, 58, .06), 0 6px 20px rgba(17, 22, 58, .1)",
+        "purpose": "Map tool segments, map key and map popups only."
+      },
+      {
+        "name": "segment-pressed",
+        "value": "0 1px 2px rgba(17, 22, 58, .1)",
+        "purpose": "Active option of a segmented control."
+      },
+      {
+        "name": "pin",
+        "value": "0 1px 3px rgba(17, 22, 58, .25)",
+        "purpose": "Square map pins."
+      },
+      {
+        "name": "pin-cut",
+        "value": "0 0 0 3px rgba(255, 255, 255, .9), 0 1px 4px rgba(17, 22, 58, .35)",
+        "purpose": "Cut-off pins: white halo lifts them above the network."
+      },
+      {
+        "name": "block-hot",
+        "value": "0 0 0 2px var(--surface), 0 0 0 4px var(--indigo-600)",
+        "purpose": "Focused block or block linked from a hovered pin; hover uses indigo-400."
+      },
+      {
+        "name": "nav-current",
+        "value": "inset 2px 0 0 var(--madder-600)",
+        "purpose": "Current page bar in the rail."
+      },
+      {
+        "name": "focus",
+        "value": "outline: 2px solid var(--focus); outline-offset: 2px",
+        "purpose": "Global :focus-visible ring."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.22, 1, .36, 1)",
+        "purpose": "Default movement curve (--ease, MK.out): fills, entrances, rolls, chevrons."
+      },
+      {
+        "name": "ease-ui",
+        "value": "cubic-bezier(0, 0, .2, 1)",
+        "purpose": "UI state colour transitions at 0.15s."
+      },
+      {
+        "name": "settle",
+        "value": "cubic-bezier(.2, 0, 0, 1)",
+        "purpose": "Heading fades in the entrance choreography."
+      },
+      {
+        "name": "sheet",
+        "value": "cubic-bezier(.45, 0, .2, 1)",
+        "purpose": "Kit curve for sheets (ported, reserved)."
+      },
+      {
+        "name": "layout",
+        "value": "cubic-bezier(.4, 0, .2, 1)",
+        "purpose": "Kit curve for layout shifts (ported, reserved)."
+      },
+      {
+        "name": "exit",
+        "value": "cubic-bezier(.4, 0, 1, 1)",
+        "purpose": "Kit curve for exits (ported, reserved)."
+      },
+      {
+        "name": "duration-ui",
+        "value": "150ms",
+        "purpose": "Hover, press and state colour changes; button press scale .96."
+      },
+      {
+        "name": "duration-fade",
+        "value": "140ms",
+        "purpose": "MK.fade."
+      },
+      {
+        "name": "duration-piece",
+        "value": "300ms",
+        "purpose": "MK.piece; shell entrance in choreo."
+      },
+      {
+        "name": "duration-surface",
+        "value": "440ms",
+        "purpose": "MK.surface; odometer digit roll, 45ms later per place."
+      },
+      {
+        "name": "duration-long",
+        "value": "600ms",
+        "purpose": "MK.long; block fill scaleY and demand bar flex-grow."
+      },
+      {
+        "name": "choreo",
+        "value": "shells 300ms translateY(6px) scale(.99) +30ms each; heads 220ms fade +15ms; items 260ms translateY(4px) +12ms",
+        "purpose": "The helmet rule page entrance: shells, then headings, then rows; content on screen within ~150ms."
+      },
+      {
+        "name": "stamp",
+        "value": "420ms, delay row*90ms + col*28ms, scale(1.06) blur(2px) -> scale(.985) at 60% -> none",
+        "purpose": "Block repeat printed row by row like a woodblock."
+      },
+      {
+        "name": "rise-bars",
+        "value": "480ms scaleY(0 -> 1), +12ms per column",
+        "purpose": "Chart columns grow from the baseline."
+      },
+      {
+        "name": "chart-hover",
+        "value": "others opacity .42, blur(1.2px), .32s; focused column .2s",
+        "purpose": "Column focus in charts."
+      },
+      {
+        "name": "route-draw",
+        "value": "MapLibre line-gradient over line-progress",
+        "purpose": "Vehicle routes draw on from origin."
+      },
+      {
+        "name": "network-fade",
+        "value": "700ms line-opacity transition, staggered",
+        "purpose": "Road network fades in by class."
+      },
+      {
+        "name": "closure-ring",
+        "value": "perpetual: circle-radius 9 -> 25, stroke and fill opacity to 0",
+        "purpose": "The one perpetual loop: pulses over each road marked closed."
+      },
+      {
+        "name": "busy-ring",
+        "value": "1.4s ease-out infinite, box-shadow 0 -> 10px rgba(48, 60, 133, .45 -> 0)",
+        "purpose": "Button while the optimiser runs."
+      },
+      {
+        "name": "sheen",
+        "value": "1.6s linear infinite",
+        "purpose": "Skeleton loading."
+      },
+      {
+        "name": "travel",
+        "value": "1.3s ease infinite, translate -100% -> 260%",
+        "purpose": "Run progress track."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "@media (prefers-reduced-motion: reduce) zeroes transitions and animations; kit calls return early",
+        "purpose": "Every motion is gated."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1180px",
+        "purpose": "max-width: map split stacks; figures go three-up."
+      },
+      {
+        "name": "compact",
+        "value": "900px",
+        "purpose": "max-width: rail becomes a top bar; single column; figures two-up; map 420px min."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action per panel: run the allocation.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M5 3.2v9.6c0 .5.5.8.9.5l7.2-4.8a.6.6 0 0 0 0-1L5.9 2.7c-.4-.3-.9 0-.9.5Z\"/></svg>Run allocation</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:var(--r-md, 9px); cursor:pointer; font:600 14.5px/1 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); border:1px solid var(--border-strong, #cacddb); background:var(--surface, #fff); color:var(--text-strong, #141729); transition:background-color .15s cubic-bezier(0,0,.2,1), border-color .15s cubic-bezier(0,0,.2,1), scale .15s ease-out; } .ds-btn svg { width:16px; height:16px; flex:none; } .ds-btn:active { scale:.96; } .ds-btn:focus-visible { outline:2px solid var(--focus, #4251a3); outline-offset:2px; } .ds-btn-primary { background:var(--accent, #303c85); color:var(--on-accent, #fff); border-color:var(--accent, #303c85); } .ds-btn-primary:hover { background:var(--accent-hover, #252e68); border-color:var(--accent-hover, #252e68); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Downloads and secondary actions.",
+      "html": "<button class=\"ds-btn2\"><svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2.5v8m-3.5-3L8 11l3.5-3.5M3 13.5h10\"/></svg>Assignments (flood, CSV)</button>",
+      "css": ".ds-btn2 { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 16px; border-radius:9px; cursor:pointer; font:600 14.5px/1 'Hanken Grotesk', system-ui, sans-serif; border:1px solid #cacddb; background:#fff; color:#141729; transition:background-color .15s cubic-bezier(0,0,.2,1), border-color .15s cubic-bezier(0,0,.2,1), scale .15s ease-out; } .ds-btn2 svg { width:16px; height:16px; } .ds-btn2:hover { background:#f8f9fc; border-color:#646985; } .ds-btn2:active { scale:.96; } .ds-btn2:focus-visible { outline:2px solid #4251a3; outline-offset:2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "input",
+      "refersTo": "segmented",
+      "description": "Two or three mutually exclusive views: flood / baseline, routes on / off.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Scenario\"><button aria-pressed=\"true\">Flood</button><button aria-pressed=\"false\">Baseline</button></div>",
+      "css": ".ds-seg { display:inline-flex; gap:2px; padding:3px; background:#f3f4f8; border:1px solid #e0e2ec; border-radius:9px; } .ds-seg button { border:0; background:transparent; cursor:pointer; font:550 13px/1.2 'Hanken Grotesk', system-ui, sans-serif; color:#50556f; padding:5px 11px; border-radius:6px; transition:background-color .15s cubic-bezier(0,0,.2,1), color .15s cubic-bezier(0,0,.2,1); } .ds-seg button:hover { color:#141729; } .ds-seg button:focus-visible { outline:2px solid #4251a3; outline-offset:2px; } .ds-seg button[aria-pressed=\"true\"] { background:#fff; color:#141729; box-shadow:0 1px 2px rgba(17,22,58,.1); }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "The indigo rail's numbered screen list, edged by the ajrak band.",
+      "html": "<nav class=\"ds-rail\"><a href=\"#\" aria-current=\"page\"><span class=\"n\">00</span><span>Briefing</span></a><a href=\"#\"><span class=\"n\">01</span><span>Flood impact &amp; map</span></a><a href=\"#\"><span class=\"n\">02</span><span>Vehicle allocation</span></a></nav>",
+      "css": ".ds-rail { position:relative; display:grid; gap:2px; width:248px; padding:18px; background:#11163a; } .ds-rail::after { content:''; position:absolute; top:0; right:-12px; bottom:0; width:12px; background:var(--ajrak-band, repeating-linear-gradient(#a6302b 0 4px, #11163a 4px 9px)) 0 0 / 12px 9px repeat-y; } .ds-rail a { display:grid; grid-template-columns:22px 1fr; gap:9px; align-items:center; padding:8px 10px; border-radius:6px; color:#e8eaf6; text-decoration:none; font:500 14px/1.3 'Hanken Grotesk', system-ui, sans-serif; transition:background-color .15s cubic-bezier(0,0,.2,1); } .ds-rail a .n { font:500 11px/1 'JetBrains Mono', ui-monospace, monospace; color:#a7add3; text-align:center; border:1px solid rgba(232,234,246,.12); border-radius:4px; padding:4px 0; } .ds-rail a:hover { background:rgba(232,234,246,.07); } .ds-rail a:focus-visible { outline:2px solid #8790c6; outline-offset:2px; } .ds-rail a[aria-current=\"page\"] { background:#1a2152; color:#fff; box-shadow:inset 2px 0 0 #a6302b; } .ds-rail a[aria-current=\"page\"] .n { background:#a6302b; border-color:#a6302b; color:#fff; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-served",
+      "description": "Reachability and unserved-reason chips; one dye per meaning.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ok\">Reachable</span><span class=\"ds-badge cut\">Cut off</span><span class=\"ds-badge seat\">Not enough seats</span><span class=\"ds-badge never\">Never reachable</span></div>",
+      "css": ".ds-badges { display:flex; flex-wrap:wrap; gap:8px; } .ds-badge { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:5px; font:600 12px/1 'Hanken Grotesk', system-ui, sans-serif; white-space:nowrap; } .ds-badge::before { content:''; width:7px; height:7px; border-radius:1.5px; background:currentColor; } .ds-badge.ok { background:#e2e5f3; color:#303c85; } .ds-badge.cut { background:#f7e3e0; color:#8a2420; } .ds-badge.seat { background:#f7eedb; color:#7a5008; } .ds-badge.never { background:#f3f4f8; color:#50556f; } .ds-badge.never::before { background:repeating-linear-gradient(-45deg, currentColor 0 1.5px, transparent 1.5px 3px); }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "White sheet on the resist ground: hairline, 12px corners, no shadow.",
+      "html": "<section class=\"ds-panel\"><div class=\"ds-panel-head\"><h2>Pickup points</h2><p>People waiting at each pickup, coloured by hospital access.</p></div><div class=\"ds-panel-body\">Panel body</div></section>",
+      "css": ".ds-panel { background:#fff; border:1px solid #e0e2ec; border-radius:12px; font:400 15px/1.5 'Hanken Grotesk', system-ui, sans-serif; color:#2a2e44; } .ds-panel-head { padding:13px 18px; border-bottom:1px solid #e0e2ec; } .ds-panel-head h2 { margin:0; font:620 16px/1.3 'Bricolage Grotesque', 'Hanken Grotesk', sans-serif; letter-spacing:-.005em; color:#141729; } .ds-panel-head p { margin:0; font-size:13px; color:#50556f; } .ds-panel-body { padding:16px 18px; }"
+    },
+    {
+      "name": "Lead Sentence",
+      "kind": "custom",
+      "refersTo": "lead",
+      "description": "The one sentence a reviewer can repeat; alert tone adds a 3px madder top line.",
+      "html": "<section class=\"ds-lead alert\"><p>The 1 road marked closed <em>cuts 2 of 10 pickup points off from every hospital</em>. Local vehicles bring <strong>420 of 485 people (87%)</strong> to a reachable hospital.</p></section>",
+      "css": ".ds-lead { padding:18px 22px; border-radius:12px; background:#fff; border:1px solid #e0e2ec; } .ds-lead.alert { border-color:#ebc3be; background:linear-gradient(#a6302b,#a6302b) 0 0 / 100% 3px no-repeat, #fff; } .ds-lead p { margin:0; font:550 clamp(18px,1.55vw,21px)/1.42 'Bricolage Grotesque', 'Hanken Grotesk', sans-serif; letter-spacing:-.01em; color:#141729; max-width:78ch; } .ds-lead em { font-style:normal; color:#a6302b; } .ds-lead strong { font-weight:650; color:#303c85; }"
+    },
+    {
+      "name": "Key Figure Strip",
+      "kind": "custom",
+      "refersTo": "figure-cell",
+      "description": "One sheet split by hairlines into equal figure cells with tabular Bricolage values.",
+      "html": "<section class=\"ds-figs\"><div class=\"ds-fig\"><div class=\"l\">People waiting</div><div class=\"v\">485</div><div class=\"n\">13 vulnerable</div></div><div class=\"ds-fig ok\"><div class=\"l\">People served</div><div class=\"v\">420 <span class=\"d\">+0 vs baseline</span></div></div><div class=\"ds-fig cut\"><div class=\"l\">Pickups cut off</div><div class=\"v\">2</div></div></section>",
+      "css": ".ds-figs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:#fff; border:1px solid #e0e2ec; border-radius:12px; font-family:'Hanken Grotesk', system-ui, sans-serif; font-variant-numeric:tabular-nums; } .ds-fig { padding:14px 18px 15px; display:grid; gap:4px; align-content:start; } .ds-fig + .ds-fig { border-left:1px solid #e0e2ec; } .ds-fig .l { font-size:13px; color:#50556f; } .ds-fig .v { display:flex; align-items:baseline; gap:6px; font:600 26px/1.15 'Bricolage Grotesque', sans-serif; letter-spacing:-.015em; color:#141729; } .ds-fig .n { font-size:12.5px; color:#646985; } .ds-fig.ok .v { color:#303c85; } .ds-fig.cut .v { color:#a6302b; } .ds-fig .d { font:600 12.5px/1 'Hanken Grotesk', sans-serif; padding:3px 6px; border-radius:4px; background:#f3f4f8; color:#50556f; }"
+    },
+    {
+      "name": "Block Repeat",
+      "kind": "custom",
+      "refersTo": "block-reachable",
+      "description": "Signature: square pickup blocks printed like ajrak, coloured by flood status or filled with indigo by share served.",
+      "html": "<div class=\"ds-repeat\"><button class=\"ds-block cut\"><span class=\"id\">S-014</span><span class=\"n\">71</span><span class=\"s\">Cut off</span></button><button class=\"ds-block\"><span class=\"id\">S-015</span><span class=\"n\">67</span><span class=\"s\">Reachable</span></button><button class=\"ds-block never\"><span class=\"id\">S-001</span><span class=\"n\">64</span><span class=\"s\">Never reachable</span></button><button class=\"ds-block alloc\" style=\"--served:.62\"><span class=\"fill\"></span><span class=\"id\">S-018</span><span class=\"n\">35<small>/ 56</small></span><span class=\"s\">21 left</span></button></div>",
+      "css": ".ds-repeat { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; max-width:420px; } .ds-block { position:relative; aspect-ratio:1/1; display:grid; grid-template-rows:auto 1fr auto; padding:8px 9px; border-radius:4px; border:1px solid #c7cce6; background:#f0f1f8; color:#141729; text-align:left; overflow:hidden; cursor:pointer; font:inherit; transition:border-color .15s cubic-bezier(0,0,.2,1); } .ds-block::before { content:''; position:absolute; inset:0; opacity:.55; background:radial-gradient(circle, #c7cce6 1px, transparent 1.3px) 0 0 / 9px 9px; pointer-events:none; } .ds-block > * { position:relative; } .ds-block .id { font:600 11px/1 'JetBrains Mono', ui-monospace, monospace; color:#50556f; } .ds-block .n { align-self:end; font:650 22px/1 'Bricolage Grotesque', sans-serif; letter-spacing:-.02em; font-variant-numeric:tabular-nums; } .ds-block .n small { font:500 11px/1 'Hanken Grotesk', sans-serif; margin-left:3px; } .ds-block .s { font:600 11px/1.3 'Hanken Grotesk', sans-serif; color:#303c85; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ds-block.cut { background:#a6302b; border-color:#8a2420; color:#fff; } .ds-block.cut::before { background:radial-gradient(circle, rgba(255,255,255,.28) 1px, transparent 1.3px) 0 0 / 9px 9px; } .ds-block.cut .id { color:rgba(255,255,255,.78); } .ds-block.cut .s { color:#fff; } .ds-block.never { background:#fff; border-style:dashed; border-color:#cacddb; } .ds-block.never::before { background:repeating-linear-gradient(-45deg, #e0e2ec 0 1px, transparent 1px 7px); opacity:1; } .ds-block.never .s { color:#50556f; } .ds-block.alloc { background:#f7eedb; border-color:#ecd7aa; } .ds-block.alloc::before { background:radial-gradient(circle, #ecd7aa 1px, transparent 1.3px) 0 0 / 9px 9px; } .ds-block .fill { position:absolute; inset:0; background:#303c85; transform:scaleY(var(--served,0)); transform-origin:50% 100%; transition:transform .6s cubic-bezier(.22,1,.36,1); } .ds-block.alloc .n, .ds-block.alloc .s { color:#fff; } .ds-block.alloc .id { justify-self:start; background:rgba(255,255,255,.92); padding:2px 4px; margin:-2px 0 0 -4px; border-radius:3px; } .ds-block:hover { box-shadow:0 0 0 2px #fff, 0 0 0 4px #8790c6; } .ds-block:focus-visible { outline:none; box-shadow:0 0 0 2px #fff, 0 0 0 4px #4251a3; }"
+    },
+    {
+      "name": "Ajrak Hem",
+      "kind": "custom",
+      "description": "The masthead's printed border: madder lozenges and resist dots on night indigo, 16 x 12 repeat.",
+      "html": "<div class=\"ds-hem\" role=\"presentation\"></div>",
+      "css": ".ds-hem { height:12px; border-radius:2px; background:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Crect width='16' height='12' fill='%2311163a'/%3E%3Cpath d='M8 1.5 12.5 6 8 10.5 3.5 6z' fill='%23a6302b'/%3E%3Ccircle cx='8' cy='6' r='1.3' fill='%23f3f4f8'/%3E%3Ccircle cx='0' cy='0' r='1.2' fill='%23f3f4f8'/%3E%3Ccircle cx='16' cy='0' r='1.2' fill='%23f3f4f8'/%3E%3Ccircle cx='0' cy='12' r='1.2' fill='%23f3f4f8'/%3E%3Ccircle cx='16' cy='12' r='1.2' fill='%23f3f4f8'/%3E%3C/svg%3E\") 0 0 / 16px 12px repeat-x; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Ajrak Sitrep",
+    "overview": "**Creative North Star: \"The Ajrak Sitrep\"**\n\nA flood situation report printed on Sindhi ajrak cloth, the block-printed textile of Hala and Matiari beside Hyderabad. The structure is a sitrep: a dated masthead, one sentence a reviewer can repeat, a strip of key figures, the real road network, numbered steps. The material is the cloth: an indigo-dyed rail, a printed border band of madder diamonds and resist dots, a pale indigo-tinted resist ground, and white sheets laid on it. Each of the cloth's three dyes carries exactly one meaning on the data: indigo is served and routed, madder is cut off or closed, haldi is the fleet running out of seats.\n\nDensity is operator-grade under a demo-first surface. Panels are flat white sheets on 1px hairlines; there are no panel shadows. Hierarchy comes from type (a warm grotesque display for sentences and figures, a plain grotesque for UI, mono for identifiers) and from the dyes, never from decoration. The one recurring ornament is the ajrak band, and it is printed at the cloth's own scale, never stretched into a background.\n\nThe signature is the block repeat: each pickup point is a square block, printed onto the page row by row like a woodblock pressed across cloth, coloured by its flood status, and on the allocation screen filled from the bottom with indigo by the share of its people served. Blocks link by hover and focus to square pins on the map. Numbers roll on an odometer drum when they change.",
+    "keyCharacteristics": [
+      "Indigo rail edged by a printed ajrak band; indigo-tinted ground; white sheets; 1px hairlines.",
+      "Three dyes, three meanings: indigo served, madder cut off, haldi seat shortfall.",
+      "Bricolage Grotesque sentences and figures, Hanken Grotesk UI, JetBrains Mono ids, tabular numerals everywhere.",
+      "The pickup block repeat with resist-dot print as the signature component.",
+      "Motion as printing: stamp, roll, rise, draw-on; all gated by reduced motion."
+    ],
+    "rules": [
+      {
+        "name": "The One Dye, One Meaning Rule",
+        "body": "On any data surface (figures, blocks, pins, badges, bars, charts, lead sentence) indigo means served or routed, madder means cut off or closed, haldi means not enough seats or vehicles. No dye is borrowed for emphasis or decoration. The rail and the ajrak band are cloth, not data, and print all three dyes as ornament.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Roles Rule",
+        "body": "Components read the semantic custom properties (`--accent`, `--cut`, `--seat`, `--served-bg`, `--text-muted`...) declared on `:root`, never the raw primitives, except inside the block repeat and key swatches where the dye itself is the content.",
+        "section": "colors"
+      },
+      {
+        "name": "The Haldi Never Speaks Rule",
+        "body": "`haldi-500` is a fill. Any haldi text is `haldi-700` on `haldi-100` (6.11:1).",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Everywhere Rule",
+        "body": "`font-variant-numeric: tabular-nums` is set on `body` and on chart text; numbers never jitter when they roll or update.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Face Rule",
+        "body": "Bricolage is for sentences, titles and figures only. Controls, labels, tables and notes stay in Hanken; no uppercase-tracked labels anywhere.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sheets On Cloth Rule",
+        "body": "Panels are paper on cloth: white, 1px `n-200` hairline, 12px corners, no shadow. Only map overlays earn Pop.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep each dye to its one meaning on data: indigo (`indigo-700`) served and routes, madder (`madder-600`) cut off and closed, haldi (`haldi-500`) seat or fleet shortfall.",
+      "Do lead every screen with the dated masthead and one repeatable sentence in the lead panel, then the key-figure strip.",
+      "Do lay panels as white sheets on the `n-100` ground with 1px `n-200` hairlines and 12px corners, no shadow.",
+      "Do print the ajrak band at its own repeat (16 x 12, or 12 x 9 on the rail edge) along an edge: the rail, the masthead hem, the mobile top bar.",
+      "Do set identifiers in JetBrains Mono and every number with tabular numerals.",
+      "Do read semantic custom properties in components; reach for primitives only where the dye is the content (blocks, swatches).",
+      "Do animate with the kit's curves (`cubic-bezier(.22, 1, .36, 1)` for movement, `cubic-bezier(0, 0, .2, 1)` at 0.15s for UI state) and return early under `prefers-reduced-motion`.",
+      "Do keep haldi text at `haldi-700` on `haldi-100`."
+    ],
+    "donts": [
+      "Don't add shadows to panels, figures or cards; Pop is reserved for map overlays and popups.",
+      "Don't use madder for emphasis, warnings that are not losses, or seat shortfalls on data surfaces.",
+      "Don't set haldi `#c08a2a` as text or on any element smaller than a fill.",
+      "Don't stretch, recolour or tile the ajrak band as a background field; it is a border.",
+      "Don't use uppercase tracked labels or Bricolage for controls and tables.",
+      "Don't add a second perpetual animation; the closure ring is the only loop on the page (busy and progress loops exist only while work runs)."
+    ]
+  }
+}
