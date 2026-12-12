@@ -1,0 +1,10 @@
+pickup_id,unserved_count,reason,data_label
+S-004,6,capacity_exhausted,simulated
+S-005,3,capacity_exhausted,simulated
+S-006,4,capacity_exhausted,simulated
+S-011,10,capacity_exhausted,simulated
+S-014,19,capacity_exhausted,simulated
+S-015,2,capacity_exhausted,simulated
+S-018,4,capacity_exhausted,simulated
+S-019,9,capacity_exhausted,simulated
+S-024,8,capacity_exhausted,simulated
